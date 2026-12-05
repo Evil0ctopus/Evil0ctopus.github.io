@@ -98,3 +98,4 @@
 .ff-dialog b { color: #fde68a; }
 .ff-dialog i { position: absolute; right: 0.6rem; bottom: 0.3rem; font-size: 0.7rem; color: #cfd8ff; }
 .ff-window .ff-dialog[hidden] { display: none !important; }
+.ff-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
