@@ -87,6 +87,15 @@
     "############################"
   ];
 
+  var COMPANIONS = {
+    mossback: { name: "Mossback", icon: "🐢", cls: "Guardian", hp: [50, 12], atk: [2, 1.2], def: 2, skill: { name: "Shell Wall", cost: 4, kind: "guard", desc: "Halves all damage the party takes this round." },
+      join: ["The forest and I are old friends, little one, but the Tide is older. I will walk with you.", "Slow and steady. I will keep the shells between you and harm."] },
+    nerissa: { name: "Nerissa", icon: "🧜‍♀️", cls: "Tide Healer", hp: [35, 8], atk: [2, 1], def: 0, skill: { name: "Tide Song", cost: 5, kind: "heal", desc: "Heals every standing party member." },
+      join: ["My queen is free because of you. Let me sing for you now.", "Wherever the current leads, my song will follow."] },
+    lamplighter: { name: "Lamplighter", icon: "🏮", cls: "Lantern Mage", hp: [30, 7], atk: [3, 1.6], def: 0, skill: { name: "Lantern Burst", cost: 5, kind: "strike", mult: 2.4, desc: "A blast of light for 2.4x damage." },
+      join: ["You lit my Abyss again. Now let me light your road.", "Stay close. Light has a way of finding the dark."] }
+  };
+
   var CHAPTERS = [
     { title: "A Dimming Light", giver: "elder", zone: "hollow",
       goal: { type: "collect", items: { kelp: 3, shell: 2 }, text: "Bring Elder Nautilus 3 Kelp and 2 Shells" },
@@ -111,6 +120,7 @@
       waiting: ["Six beasts, little one. The forest is thick, but your arms are many."],
       outro: ["The whispers say the Tide Queen of the Reef weeps black ink. The Void has touched her.",
         "The Reef is open to you. Free her, and the rest will follow."],
+      recruit: "mossback",
       reward: { gold: 90, items: { potion: 3 } } },
     { title: "The Tide Queen's Sorrow", giver: "nerissa", zone: "reef",
       goal: { type: "boss", zone: "reef", text: "Defeat the Tide Queen in the Coral Reef" },
@@ -119,6 +129,7 @@
       waiting: ["The Queen waits where the coral is darkest. Be brave."],
       outro: ["She is herself again. Before she faded, she gave this Pearl Compass. It points to the Abyss.",
         "Beware the Leviathan. It guards the last Lantern."],
+      recruit: "nerissa",
       reward: { gold: 150, items: { pearl: 2 } } },
     { title: "Lanterns in the Dark", giver: "lamplighter", zone: "abyss",
       goal: { type: "boss", zone: "abyss", text: "Defeat the Leviathan in the Abyss" },
@@ -127,6 +138,7 @@
       waiting: ["The Leviathan lurks at the deepest edge of the Abyss. Bring your best gear."],
       outro: ["The Abyss glows again! Take this ink and these pearls.",
         "A ship sank in the Wreck long ago, carrying a piece of the Tide Heart. Old Barnacle knows the tale."],
+      recruit: "lamplighter",
       reward: { gold: 250, items: { ink: 2, pearl: 2, potion: 3 } } },
     { title: "The Captain's Log", giver: "barnacle", zone: "wreck",
       goal: { type: "collect", items: { brass: 3, timber: 3 }, text: "Bring Old Barnacle 3 Brass cogs and 3 Driftwood" },
@@ -200,13 +212,13 @@
     { id: "rebirth", name: "Tidal rebirth", desc: "Rebirth for the first time.", test: function (s) { return s.shards >= 1; } }
   ];
 
-  var TABS = [["items", "Items"], ["forge", "Forge"], ["status", "Status"], ["quests", "Quests"],
+  var TABS = [["items", "Items"], ["forge", "Forge"], ["status", "Status"], ["party", "Party"], ["quests", "Quests"],
     ["shop", "Shop"], ["travel", "Travel"], ["rebirth", "Rebirth"], ["options", "Options"]];
 
   function fresh() {
     return {
       level: 1, xp: 0, hp: 50, gold: 0, inv: {}, weapon: null, armor: null, zone: "hollow", log: [], story: { ch: 0, state: "new", prog: 0, chests: {}, ended: false, intro: false },
-      shards: 0, ach: {}, mute: false, last: Date.now(),
+      shards: 0, ach: {}, mute: false, last: Date.now(), party: [], pstate: {},
       stats: { gathered: 0, kills: 0, bosses: 0, bossIds: [], crafted: 0, bestLevel: 1 }
     };
   }
@@ -243,6 +255,13 @@
         if (!d.story) { merged.story = base.story; merged.zone = "hollow"; }
         else merged.story = Object.assign(base.story, d.story, { chests: d.story.chests || {} });
         if (!Array.isArray(merged.stats.bossIds)) merged.stats.bossIds = [];
+        merged.party = Array.isArray(d.party) ? d.party.filter(function (id) { return COMPANIONS[id]; }) : [];
+        merged.pstate = d.pstate && typeof d.pstate === "object" ? d.pstate : {};
+        CHAPTERS.forEach(function (c, i) { if (c.recruit && i < merged.story.ch && merged.party.indexOf(c.recruit) < 0) merged.party.push(c.recruit); });
+        merged.party.forEach(function (id) {
+          var ps = merged.pstate[id] || {};
+          merged.pstate[id] = { hp: typeof ps.hp === "number" ? ps.hp : 9999, sp: typeof ps.sp === "number" ? ps.sp : 9999 };
+        });
         if (typeof merged.last !== "number") merged.last = Date.now();
         if (!ZONES.some(function (z) { return z.id === merged.zone; })) merged.zone = "hollow";
         var mz = ZONES.find(function (z) { return z.id === merged.zone; });
@@ -263,6 +282,27 @@
   function maxHp() { return 40 + s.level * 10; }
   function atk() { return Math.floor((4 + s.level * 2 + (s.weapon ? recipe(s.weapon).atk : 0)) * bonus()); }
   function def() { return Math.floor(s.level / 2) + (s.armor ? recipe(s.armor).def : 0); }
+  function members() { return ["hero"].concat(s.party); }
+  function mInfo(id) { return id === "hero" ? { name: "Octopus", icon: "🐙", cls: "Forger" } : COMPANIONS[id]; }
+  function mMaxHp(id) { return id === "hero" ? maxHp() : COMPANIONS[id].hp[0] + s.level * COMPANIONS[id].hp[1]; }
+  function mMaxSp(id) { return id === "hero" ? 0 : 8 + s.level; }
+  function mHp(id) { return id === "hero" ? s.hp : Math.min(s.pstate[id].hp, mMaxHp(id)); }
+  function mSp(id) { return id === "hero" ? 0 : Math.min(s.pstate[id].sp, mMaxSp(id)); }
+  function setHp(id, v) {
+    v = clamp(v, 0, mMaxHp(id));
+    if (id === "hero") s.hp = v; else s.pstate[id].hp = v;
+  }
+  function mAtk(id) { return id === "hero" ? atk() : Math.floor((COMPANIONS[id].atk[0] + s.level * COMPANIONS[id].atk[1]) * bonus()); }
+  function mDef(id) { return id === "hero" ? def() : COMPANIONS[id].def + Math.floor(s.level / 3); }
+  function healParty(withSp) {
+    members().forEach(function (id) { setHp(id, mMaxHp(id)); });
+    if (withSp) s.party.forEach(function (id) { s.pstate[id].sp = mMaxSp(id); });
+  }
+  function recruit(id) {
+    if (s.party.indexOf(id) >= 0) return;
+    s.party.push(id);
+    s.pstate[id] = { hp: mMaxHp(id), sp: mMaxSp(id) };
+  }
   function xpNeeded() { return 20 + s.level * s.level * 10; }
   function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
   function add(item, n) { s.inv[item] = (s.inv[item] || 0) + n; }
@@ -518,6 +558,11 @@
     if (ch.reward.gold) { s.gold += ch.reward.gold; parts.push(ch.reward.gold + " pearls"); }
     Object.keys(ch.reward.items).forEach(function (k) { add(k, ch.reward.items[k]); parts.push(ch.reward.items[k] + " " + itemName(k)); });
     log("Chapter complete: " + ch.title + "!" + (parts.length ? " Received " + parts.join(", ") + "." : ""), "info");
+    var joined = ch.recruit && s.party.indexOf(ch.recruit) < 0 ? ch.recruit : null;
+    if (joined) {
+      recruit(joined);
+      log(COMPANIONS[joined].name + " joined your party!", "info");
+    }
     s.story.ch++;
     s.story.state = "new";
     s.story.prog = 0;
@@ -525,6 +570,7 @@
     SFX.level();
     checkAchievements();
     save();
+    if (joined) startDialog(COMPANIONS[joined].name, COMPANIONS[joined].join);
   }
 
   function talkNpc(npc) {
@@ -545,7 +591,7 @@
     if (npc.id === "shop") startDialog(def.name, ["Welcome to the Hollow's finest stall. Sell me your spoils, or buy a tonic."], function () { openMenu("shop"); });
     else if (npc.id === "inn") {
       startDialog(def.name, ["Rest, little forger. It is on the house."], function () {
-        s.hp = maxHp();
+        healParty(true);
         log("You rest at the inn and feel renewed.", "good");
         SFX.level();
         save();
@@ -620,7 +666,7 @@
       s.xp -= xpNeeded();
       s.level++;
       s.stats.bestLevel = Math.max(s.stats.bestLevel, s.level);
-      s.hp = maxHp();
+      healParty(false);
       log("Level up! You are now level " + s.level + ".", "info");
       SFX.level();
       if (mode === "battle") addFx("LEVEL UP!", "#fde68a", W / 2, 120, "screen");
@@ -695,20 +741,26 @@
       if ((sx || sy) && world.map[ny][nx] === 0 && !occupied(world, nx, ny)) { f.x = nx; f.y = ny; }
       if (Math.abs(f.x - hero.x) + Math.abs(f.y - hero.y) === 1 && t > grace && mode === "world") startBattle(f, false);
     });
-    if (mode === "world" && s.hp < maxHp() && t - lastRegen > 4000) {
+    if (mode === "world" && t - lastRegen > 4000 && members().some(function (id) { return mHp(id) < mMaxHp(id); })) {
       lastRegen = t;
-      s.hp++;
+      members().forEach(function (id) { if (mHp(id) < mMaxHp(id)) setHp(id, mHp(id) + 1); });
       save();
       renderHud();
     }
   }
 
   /* ---------- battle ---------- */
+  function partyPos(i) { return { x: 270 + i * 44, y: 130 + (i % 2) * 20 }; }
+  function partyIdx(id) { return members().indexOf(id); }
+  function liveMembers() { return members().filter(function (id) { return mHp(id) > 0; }); }
+  function curActor() { return battle && battle.queue[battle.actor]; }
+
   function startBattle(ref, isBoss) {
     var def = isBoss ? zone().boss : ref.def;
-    enemy = { def: def, hp: def.hp, boss: isBoss, ref: ref };
+    var max = Math.round(def.hp * (1 + 0.5 * s.party.length));
+    enemy = { def: def, hp: max, max: max, boss: isBoss, ref: ref };
     mode = "battle";
-    battle = { cmd: 0, sub: null, busy: false, over: false, hitT: 0, hurtT: 0, started: now() };
+    battle = { cmd: 0, sub: null, busy: false, over: false, hitT: 0, hurtT: 0, hurtId: "hero", started: now(), queue: liveMembers(), actor: 0, guard: false };
     menuOpen = false;
     keys = {};
     log((isBoss ? "Boss! " : "") + "A " + def.name + " attacks!", "bad");
@@ -723,6 +775,10 @@
       if (wasBoss) { if (result === "won") ref.dead = now() + 30000; }
       else ref.dead = now() + 8000;
     }
+    s.party.forEach(function (id) {
+      if (mHp(id) <= 0) setHp(id, Math.ceil(mMaxHp(id) / 4));
+      if (result === "won") s.pstate[id].sp = Math.min(mMaxSp(id), mSp(id) + 3);
+    });
     if (result === "ko") { hero.x = world.spawn.x; hero.y = world.spawn.y; }
     grace = now() + 3000;
     enemy = null;
@@ -732,62 +788,113 @@
     render();
   }
 
+  function nextActor() {
+    battle.actor++;
+    battle.sub = null;
+    battle.cmd = 0;
+    if (battle.actor >= battle.queue.length) {
+      render();
+      setTimeout(enemyTurn, 600);
+      return;
+    }
+    battle.busy = false;
+    save();
+    render();
+  }
+
+  function strikeEnemy(id, dmg, verb) {
+    enemy.hp -= dmg;
+    battle.hitT = now();
+    log(mInfo(id).name + " " + verb + " the " + enemy.def.name + " for " + dmg + ".");
+    addFx("-" + dmg, "#fde68a", 130, 110, "screen");
+    SFX.hit();
+    if (enemy.hp > 0) { nextActor(); return; }
+    var f = enemy.def;
+    var g = rnd(Math.floor(f.xp / 2), f.xp);
+    s.gold += g;
+    log(f.name + " defeated! +" + f.xp + " XP, +" + g + " pearls.", "good");
+    Object.keys(f.drops).forEach(function (k) {
+      if (enemy.boss) {
+        add(k, f.drops[k]);
+        log("Dropped: " + f.drops[k] + " " + itemName(k) + ".", "good");
+      } else if (Math.random() < f.drops[k]) {
+        add(k, 1);
+        log("Dropped: " + itemName(k) + ".", "good");
+      }
+    });
+    s.stats.kills++;
+    if (enemy.boss) {
+      s.stats.bosses++;
+      var zid = zone().id;
+      if (s.stats.bossIds.indexOf(zid) < 0) s.stats.bossIds.push(zid);
+    }
+    storyKill(enemy.boss);
+    SFX.win();
+    gainXp(f.xp);
+    battle.over = true;
+    checkAchievements();
+    save();
+    render();
+    setTimeout(function () { endBattle("won"); }, 1300);
+  }
+
   function attack() {
     if (!enemy || battle.busy || battle.over) return;
     battle.busy = true;
-    var dmg = Math.max(1, atk() + rnd(-2, 2));
-    enemy.hp -= dmg;
-    battle.hitT = now();
-    log("You hit the " + enemy.def.name + " for " + dmg + ".");
-    addFx("-" + dmg, "#fde68a", 130, 110, "screen");
-    SFX.hit();
-    if (enemy.hp <= 0) {
-      var f = enemy.def;
-      var g = rnd(Math.floor(f.xp / 2), f.xp);
-      s.gold += g;
-      log(f.name + " defeated! +" + f.xp + " XP, +" + g + " pearls.", "good");
-      Object.keys(f.drops).forEach(function (k) {
-        if (enemy.boss) {
-          add(k, f.drops[k]);
-          log("Dropped: " + f.drops[k] + " " + itemName(k) + ".", "good");
-        } else if (Math.random() < f.drops[k]) {
-          add(k, 1);
-          log("Dropped: " + itemName(k) + ".", "good");
-        }
+    var id = curActor();
+    strikeEnemy(id, Math.max(1, mAtk(id) + rnd(-2, 2)), "hits");
+  }
+
+  function useSkill() {
+    if (!enemy || battle.busy || battle.over) return;
+    var id = curActor();
+    var sk = id !== "hero" && COMPANIONS[id].skill;
+    if (!sk || mSp(id) < sk.cost) return;
+    battle.busy = true;
+    s.pstate[id].sp -= sk.cost;
+    if (sk.kind === "strike") {
+      strikeEnemy(id, Math.max(1, Math.floor(mAtk(id) * sk.mult) + rnd(-2, 2)), "unleashes " + sk.name + " on");
+    } else if (sk.kind === "heal") {
+      var amt = 15 + s.level * 3;
+      liveMembers().forEach(function (m) {
+        setHp(m, mHp(m) + amt);
+        var p = partyPos(partyIdx(m));
+        addFx("+" + amt, "#34d399", p.x, p.y, "screen");
       });
-      s.stats.kills++;
-      if (enemy.boss) {
-        s.stats.bosses++;
-        var zid = zone().id;
-        if (s.stats.bossIds.indexOf(zid) < 0) s.stats.bossIds.push(zid);
-      }
-      storyKill(enemy.boss);
-      SFX.win();
-      gainXp(f.xp);
-      battle.over = true;
-      checkAchievements();
-      save();
-      render();
-      setTimeout(function () { endBattle("won"); }, 1300);
-      return;
+      log(mInfo(id).name + " sings " + sk.name + ". The party recovers " + amt + " HP.", "good");
+      SFX.craft();
+      nextActor();
+    } else {
+      battle.guard = true;
+      log(mInfo(id).name + " raises " + sk.name + ". The party braces.", "info");
+      SFX.craft();
+      nextActor();
     }
-    save();
-    render();
-    setTimeout(enemyTurn, 600);
   }
 
   function enemyTurn() {
     if (!enemy || battle.over) return;
-    var hit = Math.max(1, enemy.def.atk + rnd(-2, 2) - def());
-    s.hp -= hit;
-    battle.hurtT = now();
-    log("The " + enemy.def.name + " hits you for " + hit + ".", "bad");
-    addFx("-" + hit, "#f87171", 370, 130, "screen");
-    SFX.hurt();
+    var swings = s.party.length >= 2 ? 2 : 1;
+    for (var i = 0; i < swings; i++) {
+      var live = liveMembers();
+      var id = live[rnd(0, live.length - 1)];
+      var hit = Math.max(1, enemy.def.atk + rnd(-2, 2) - mDef(id));
+      if (battle.guard) hit = Math.max(1, Math.ceil(hit / 2));
+      setHp(id, mHp(id) - hit);
+      battle.hurtT = now();
+      battle.hurtId = id;
+      log("The " + enemy.def.name + " hits " + (id === "hero" ? "you" : mInfo(id).name) + " for " + hit + ".", "bad");
+      var p = partyPos(partyIdx(id));
+      addFx("-" + hit, "#f87171", p.x, p.y, "screen");
+      SFX.hurt();
+      if (id !== "hero" && mHp(id) <= 0) log(mInfo(id).name + " is down!", "bad");
+      if (s.hp <= 0) break;
+    }
     if (s.hp <= 0) {
       var lost = Math.floor(s.gold / 4);
       s.gold -= lost;
       s.hp = Math.ceil(maxHp() / 2);
+      s.party.forEach(function (m) { setHp(m, Math.max(mHp(m), Math.ceil(mMaxHp(m) / 2))); });
       battle.over = true;
       log("You were knocked out and washed ashore" + (lost ? ", losing " + lost + " pearls" : "") + ".", "bad");
       save();
@@ -795,6 +902,9 @@
       setTimeout(function () { endBattle("ko"); }, 1500);
       return;
     }
+    battle.guard = false;
+    battle.queue = liveMembers();
+    battle.actor = 0;
     battle.busy = false;
     save();
     render();
@@ -804,53 +914,63 @@
     if (!enemy || battle.busy || battle.over) return;
     battle.busy = true;
     if (Math.random() < (enemy.boss ? 0.35 : 0.6)) {
-      log("You escaped into the current.", "info");
+      log("The party escaped into the current.", "info");
       battle.over = true;
       render();
       setTimeout(function () { endBattle("fled"); }, 700);
     } else {
-      var hit = Math.max(1, enemy.def.atk - def());
-      s.hp = Math.max(1, s.hp - hit);
-      battle.busy = false;
-      log("Failed to flee! Took " + hit + ".", "bad");
-      addFx("-" + hit, "#f87171", 370, 130, "screen");
+      var id = curActor();
+      var hit = Math.max(1, enemy.def.atk - mDef(id));
+      setHp(id, Math.max(1, mHp(id) - hit));
+      log("Failed to flee! " + mInfo(id).name + " took " + hit + ".", "bad");
+      var p = partyPos(partyIdx(id));
+      addFx("-" + hit, "#f87171", p.x, p.y, "screen");
       SFX.hurt();
-      save();
-      render();
+      nextActor();
     }
   }
 
-  function useConsumable(id) {
-    var r = recipe(id);
-    if (!r || (s.inv[id] || 0) < 1 || s.hp >= maxHp()) return;
+  function useConsumable(itemId, who) {
+    var r = recipe(itemId);
+    who = enemy ? curActor() : (who || "hero");
+    if (!r || (s.inv[itemId] || 0) < 1 || mHp(who) <= 0 || mHp(who) >= mMaxHp(who)) return;
     if (enemy && (battle.busy || battle.over)) return;
-    s.inv[id]--;
-    s.hp = Math.min(maxHp(), s.hp + r.heal);
-    log("You drink a " + r.name + ".", "good");
+    s.inv[itemId]--;
+    var before = mHp(who);
+    setHp(who, before + r.heal);
+    var gained = mHp(who) - before;
+    log((who === "hero" ? "You drink" : mInfo(who).name + " drinks") + " a " + r.name + ".", "good");
     SFX.craft();
     if (enemy) {
-      battle.sub = null;
-      battle.cmd = 0;
-      addFx("+" + r.heal, "#34d399", 370, 130, "screen");
-    } else worldFx("+" + r.heal, "#34d399", hero.x, hero.y);
+      battle.busy = true;
+      var p = partyPos(partyIdx(who));
+      addFx("+" + gained, "#34d399", p.x, p.y, "screen");
+      nextActor();
+      return;
+    }
+    if (who === "hero") worldFx("+" + gained, "#34d399", hero.x, hero.y);
     save();
     render();
   }
 
   function battleOptions() {
     if (!battle) return [];
+    var id = curActor();
     if (battle.sub === "items") {
       var list = RECIPES.filter(function (r) { return r.heal && (s.inv[r.id] || 0) > 0; }).map(function (r) {
-        return { label: ITEMS[r.id][0] + " " + r.name + " ×" + s.inv[r.id], fn: function () { useConsumable(r.id); }, disabled: s.hp >= maxHp() };
+        return { label: ITEMS[r.id][0] + " " + r.name + " ×" + s.inv[r.id], fn: function () { useConsumable(r.id); }, disabled: mHp(id) >= mMaxHp(id) };
       });
       list.push({ label: "Back", fn: function () { battle.sub = null; battle.cmd = 0; render(); }, back: true });
       return list;
     }
-    return [
-      { label: "Fight", fn: attack },
-      { label: "Item", fn: function () { battle.sub = "items"; battle.cmd = 0; render(); } },
-      { label: "Run", fn: flee }
-    ];
+    var opts = [{ label: "Fight", fn: attack }];
+    if (id !== "hero") {
+      var sk = COMPANIONS[id].skill;
+      opts.push({ label: sk.name + " (" + sk.cost + " SP)", fn: useSkill, disabled: mSp(id) < sk.cost });
+    }
+    opts.push({ label: "Item", fn: function () { battle.sub = "items"; battle.cmd = 0; render(); } });
+    opts.push({ label: "Run", fn: flee });
+    return opts;
   }
 
   /* ---------- crafting and menu actions ---------- */
@@ -884,9 +1004,10 @@
     if (!window.confirm("Rebirth? You reset level, gear, items and pearls, and gain " + gain +
       " Tide shard" + (gain > 1 ? "s" : "") + " (+" + gain * 10 + "% attack and XP forever).")) return;
     var story = Object.assign({}, s.story, { chests: {} });
-    var keep = { shards: s.shards + gain, ach: s.ach, mute: s.mute, stats: s.stats, story: story };
+    var keep = { shards: s.shards + gain, ach: s.ach, mute: s.mute, stats: s.stats, story: story, party: s.party, pstate: s.pstate };
     keep.stats.bestLevel = Math.max(keep.stats.bestLevel, s.level);
     s = Object.assign(fresh(), keep);
+    healParty(true);
     log("You are reborn with " + s.shards + " Tide shard" + (s.shards > 1 ? "s" : "") + ".", "info");
     checkAchievements();
     enterZone("hollow", true);
@@ -996,6 +1117,24 @@
     body.appendChild(ol);
   }
 
+  function tabParty(body) {
+    members().forEach(function (id) {
+      var m = mInfo(id);
+      var card = el("div", "ff-member");
+      card.appendChild(el("strong", "", m.icon + " " + m.name + " · " + m.cls + " · Lv " + s.level));
+      card.appendChild(el("p", "", "HP " + mHp(id) + "/" + mMaxHp(id) + (id === "hero" ? "" : " · SP " + mSp(id) + "/" + mMaxSp(id)) +
+        " · ATK " + mAtk(id) + " · DEF " + mDef(id)));
+      if (id !== "hero") card.appendChild(el("p", "", "Skill: " + m.skill.name + " (" + m.skill.cost + " SP). " + m.skill.desc));
+      var tonic = RECIPES.find(function (r) { return r.heal && (s.inv[r.id] || 0) > 0; });
+      if (tonic) card.appendChild(button("Use " + tonic.name, "ff-btn", function () { useConsumable(tonic.id, id); }, mHp(id) >= mMaxHp(id)));
+      body.appendChild(card);
+    });
+    Object.keys(COMPANIONS).filter(function (id) { return s.party.indexOf(id) < 0; }).forEach(function (id) {
+      var ch = CHAPTERS.find(function (c) { return c.recruit === id; });
+      body.appendChild(el("div", "ff-member locked", "🔒 " + COMPANIONS[id].cls + " joins after: " + ch.title));
+    });
+  }
+
   function tabQuests(body) {
     body.appendChild(el("h3", "", "Story"));
     var sl = el("ul", "ff-list ff-quests");
@@ -1074,7 +1213,7 @@
     body.appendChild(list);
   }
 
-  var TAB_FN = { shop: tabShop, items: tabItems, forge: tabForge, status: tabStatus, quests: tabQuests, travel: tabTravel, rebirth: tabRebirth, options: tabOptions };
+  var TAB_FN = { shop: tabShop, items: tabItems, forge: tabForge, status: tabStatus, party: tabParty, quests: tabQuests, travel: tabTravel, rebirth: tabRebirth, options: tabOptions };
 
   function renderMenu() {
     var menu = $("menu");
@@ -1147,8 +1286,9 @@
     if (mode === "battle" && enemy) {
       if (worldStatus.textContent) worldStatus.textContent = "";
       var battleText = enemy.def.name + (enemy.boss ? ", boss. " : ". ") +
-        "Enemy health: " + Math.max(0, Math.ceil(enemy.hp)) + " of " + enemy.def.hp + ". " +
-        "Your health: " + Math.max(0, Math.ceil(s.hp)) + " of " + maxHp() + ".";
+        "Enemy health: " + Math.max(0, Math.ceil(enemy.hp)) + " of " + enemy.max + ". " +
+        members().map(function (m) { return mInfo(m).name + " " + mHp(m) + " of " + mMaxHp(m) + " health"; }).join(", ") + ". " +
+        (battle && !battle.over && curActor() ? mInfo(curActor()).name + "'s turn." : "");
       if (battleStatus.textContent !== battleText) battleStatus.textContent = battleText;
       return;
     }
@@ -1364,8 +1504,15 @@
     ctx.globalAlpha = enemy.hp <= 0 ? clamp(1 - (t - battle.hitT) / 600, 0, 1) : 1;
     emoji(enemy.def.icon, ex, 112 + bob, big);
     ctx.globalAlpha = 1;
-    shadow(370, 170, 28);
-    emoji("🐙", hx, 132 + bob, 56);
+    members().forEach(function (id, i) {
+      var p = partyPos(i);
+      var down = mHp(id) <= 0;
+      var shake = !reduceMotion && hurtAge < 250 && battle.hurtId === id ? Math.sin(hurtAge / 18) * 6 : 0;
+      shadow(p.x, p.y + 38, 20);
+      ctx.globalAlpha = down ? 0.35 : 1;
+      emoji(mInfo(id).icon, p.x + (1 - slide) * 200 + shake, p.y + 20 + bob, id === "hero" ? 48 : 40);
+      ctx.globalAlpha = 1;
+    });
     if (hitAge < 120) { ctx.fillStyle = "rgba(255,255,255," + (0.5 - hitAge / 240) + ")"; ctx.fillRect(0, 0, W, H); }
     if (hurtAge < 160) { ctx.fillStyle = "rgba(248,113,113," + (0.4 - hurtAge / 400) + ")"; ctx.fillRect(0, 0, W, H); }
 
@@ -1373,15 +1520,23 @@
     ctx.fillStyle = "#fff"; ctx.font = "bold 13px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
     ctx.fillText((enemy.boss ? "★ " : "") + enemy.def.name, 18, 26);
     ctx.fillStyle = "#000"; ctx.fillRect(18, 33, 170, 9);
-    ctx.fillStyle = "#f87171"; ctx.fillRect(18, 33, 170 * clamp(enemy.hp / enemy.def.hp, 0, 1), 9);
+    ctx.fillStyle = "#f87171"; ctx.fillRect(18, 33, 170 * clamp(enemy.hp / enemy.max, 0, 1), 9);
 
-    ffBox(W - 150, H - 120, 142, 40);
-    ctx.fillStyle = "#fff"; ctx.font = "bold 12px sans-serif";
-    ctx.fillText("Octopus  Lv " + s.level, W - 142, H - 104);
-    ctx.fillStyle = "#000"; ctx.fillRect(W - 142, H - 94, 126, 8);
-    ctx.fillStyle = "#34d399"; ctx.fillRect(W - 142, H - 94, 126 * clamp(s.hp / maxHp(), 0, 1), 8);
-    ctx.fillStyle = "#fff"; ctx.font = "10px monospace"; ctx.textAlign = "right";
-    ctx.fillText(Math.max(0, s.hp) + "/" + maxHp(), W - 16, H - 84);
+    var rows = members();
+    var ph = 10 + rows.length * 26;
+    ffBox(W - 178, 8, 170, ph);
+    rows.forEach(function (id, i) {
+      var y = 14 + i * 26;
+      var active = battle && !battle.over && curActor() === id;
+      ctx.fillStyle = "#fff"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+      ctx.fillText((active ? "▶ " : "") + mInfo(id).name, W - 170, y + 10);
+      ctx.font = "10px monospace"; ctx.textAlign = "right";
+      ctx.fillText(Math.max(0, mHp(id)) + "/" + mMaxHp(id), W - 16, y + 10);
+      ctx.fillStyle = "#000"; ctx.fillRect(W - 170, y + 14, 154, 5);
+      ctx.fillStyle = mHp(id) > 0 ? "#34d399" : "#6b7280"; ctx.fillRect(W - 170, y + 14, 154 * clamp(mHp(id) / mMaxHp(id), 0, 1), 5);
+      if (id !== "hero") { ctx.fillStyle = "#60a5fa"; ctx.fillRect(W - 170, y + 20, 154 * clamp(mSp(id) / mMaxSp(id), 0, 1), 2); }
+    });
+    ctx.textAlign = "left";
     drawFx("screen", t);
   }
 

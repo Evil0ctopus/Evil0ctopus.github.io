@@ -99,3 +99,6 @@
 .ff-dialog i { position: absolute; right: 0.6rem; bottom: 0.3rem; font-size: 0.7rem; color: #cfd8ff; }
 .ff-window .ff-dialog[hidden] { display: none !important; }
 .ff-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+.ff-member { background: rgba(0,0,0,0.3); border-radius: 4px; padding: 0.4rem 0.6rem; margin-bottom: 0.4rem; }
+.ff-member p { margin: 0.2rem 0; font-size: 0.85rem; }
+.ff-member.locked { opacity: 0.6; font-size: 0.85rem; }
