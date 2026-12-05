@@ -90,3 +90,10 @@
 @media (prefers-reduced-motion: reduce) { .bar span { transition: none; } }
 
 .ff-window [hidden] { display: none !important; }
+
+.ff-quest { position: absolute; left: 0.5rem; top: 4.6rem; padding: 0.2rem 0.5rem; font-size: 0.72rem; max-width: 60%; z-index: 3; pointer-events: none; color: #fde68a; }
+.in-battle .ff-quest { display: none; }
+.ff-dialog { flex: 1; min-height: 5.2rem; padding: 0.5rem 0.8rem; text-align: left; font: inherit; font-size: 0.9rem; color: #fff; cursor: pointer; pointer-events: auto; display: grid; gap: 0.25rem; align-content: start; position: relative; z-index: 5; }
+.ff-dialog b { color: #fde68a; }
+.ff-dialog i { position: absolute; right: 0.6rem; bottom: 0.3rem; font-size: 0.7rem; color: #cfd8ff; }
+.ff-window .ff-dialog[hidden] { display: none !important; }
