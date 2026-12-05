@@ -7,7 +7,6 @@
   var OFFLINE_CAP_MINUTES = 480;
 
   var T = 24, VW = 20, VH = 12, W = VW * T, H = VH * T;
-  var MW = 32, MH = 24;
   var SCALE = 2;
   var MOVE_MS = 130;
 
@@ -19,37 +18,159 @@
   };
 
   var ZONES = [
-    { id: "shallows", name: "Shallows", level: 1, gather: ["kelp", "shell"],
+    { id: "hollow", name: "Anemone Hollow", level: 1, gate: 0, town: true, gather: [], foes: [], boss: null,
+      theme: { a: "#e3cf9a", b: "#d9c48a", wall: "#b86f50", deco: "🏠", bg: "#9fd9e6" } },
+    { id: "shallows", name: "Shallows", level: 1, gate: 0, gather: ["kelp", "shell"],
       theme: { a: "#3aa6b0", b: "#35999f", wall: "#c9a46a", deco: "🪨", bg: "#7fd6e0" },
       foes: [
         { name: "Crab", icon: "🦀", hp: 14, atk: 3, xp: 6, drops: { shell: 0.6, scale: 0.2 } },
         { name: "Pufferfish", icon: "🐡", hp: 18, atk: 4, xp: 8, drops: { scale: 0.5 } }],
       boss: { name: "Crab King", icon: "👑", hp: 70, atk: 8, xp: 45, drops: { shell: 1, scale: 1, trophy: 1 } } },
-    { id: "reef", name: "Coral Reef", level: 3, gather: ["coral", "shell", "kelp"],
+    { id: "kelp", name: "Kelp Forest", level: 2, gate: 2, npc: "mossback", gather: ["kelp", "kelp", "shell", "scale"],
+      theme: { a: "#2f8f62", b: "#2a8458", wall: "#1d5a3a", deco: "🌿", bg: "#5fc79a" },
+      foes: [
+        { name: "Hermit crab", icon: "🐚", hp: 22, atk: 5, xp: 10, drops: { shell: 0.6, kelp: 0.4 } },
+        { name: "Kelp snapper", icon: "🐟", hp: 26, atk: 6, xp: 13, drops: { scale: 0.6 } }],
+      boss: { name: "Strangler Vine", icon: "🌱", hp: 100, atk: 10, xp: 60, drops: { kelp: 4, scale: 2, trophy: 1 } } },
+    { id: "reef", name: "Coral Reef", level: 3, gate: 3, npc: "nerissa", gather: ["coral", "shell", "kelp"],
       theme: { a: "#2a8f8a", b: "#258380", wall: "#e0607a", deco: "🪸", bg: "#4cc2b0" },
       foes: [
         { name: "Moray eel", icon: "🐍", hp: 30, atk: 7, xp: 16, drops: { fang: 0.6, scale: 0.4 } },
         { name: "Lionfish", icon: "🐠", hp: 36, atk: 8, xp: 20, drops: { scale: 0.7, ink: 0.2 } }],
       boss: { name: "Tide Queen", icon: "🧜", hp: 140, atk: 13, xp: 90, drops: { fang: 2, coral: 3, trophy: 1 } } },
-    { id: "abyss", name: "Abyss", level: 6, gather: ["pearl", "coral"],
+    { id: "abyss", name: "Abyss", level: 6, gate: 4, npc: "lamplighter", gather: ["pearl", "coral"],
       theme: { a: "#1d3a66", b: "#1a3360", wall: "#4a3a8a", deco: "🪨", bg: "#16284a" },
       foes: [
         { name: "Anglerfish", icon: "🎣", hp: 60, atk: 13, xp: 40, drops: { fang: 0.8, ink: 0.5 } },
         { name: "Kraken spawn", icon: "🦑", hp: 85, atk: 16, xp: 65, drops: { ink: 0.8, trident: 0.35, pearl: 0.3 } }],
       boss: { name: "Leviathan", icon: "🐋", hp: 260, atk: 22, xp: 180, drops: { trident: 2, ink: 3, trophy: 1 } } },
-    { id: "wreck", name: "Sunken Wreck", level: 9, gather: ["timber", "brass", "pearl"],
+    { id: "wreck", name: "Sunken Wreck", level: 9, gate: 5, npc: "barnacle", gather: ["timber", "brass", "pearl"],
       theme: { a: "#2d4a4a", b: "#284242", wall: "#7a5430", deco: "⚓", bg: "#1b3030" },
       foes: [
         { name: "Drowned sailor", icon: "🧟", hp: 110, atk: 21, xp: 95, drops: { timber: 0.8, brass: 0.5 } },
         { name: "Ghost shark", icon: "🦈", hp: 135, atk: 25, xp: 125, drops: { brass: 0.7, trident: 0.3 } }],
       boss: { name: "Ghost Captain", icon: "👻", hp: 420, atk: 32, xp: 320, drops: { brass: 3, timber: 3, trophy: 1 } } },
-    { id: "trench", name: "Black Trench", level: 13, gather: ["glowcap", "abyssite", "pearl"],
+    { id: "trench", name: "Black Trench", level: 13, gate: 7, npc: "forgekeeper", gather: ["glowcap", "abyssite", "pearl"],
       theme: { a: "#17133a", b: "#120f30", wall: "#5a2a7a", deco: "💠", bg: "#0a0820" },
       foes: [
         { name: "Gulper eel", icon: "🐉", hp: 190, atk: 33, xp: 190, drops: { glowcap: 0.8, abyssite: 0.35 } },
         { name: "Void jelly", icon: "🪼", hp: 220, atk: 38, xp: 240, drops: { glowcap: 0.7, abyssite: 0.5 } }],
       boss: { name: "Void Maw", icon: "🕳️", hp: 700, atk: 48, xp: 600, drops: { abyssite: 3, ink: 4, trophy: 2 } } }
   ];
+
+  var NPCS = {
+    elder: { name: "Elder Nautilus", icon: "🐚" },
+    shop: { name: "Hermit the Trader", icon: "🦐" },
+    inn: { name: "Starfish Innkeeper", icon: "🌟" },
+    bard: { name: "Bard Seal", icon: "🦭" },
+    mossback: { name: "Mossback", icon: "🐢" },
+    nerissa: { name: "Nerissa", icon: "🧜‍♀️" },
+    lamplighter: { name: "Lamplighter", icon: "🏮" },
+    barnacle: { name: "Old Barnacle", icon: "🧓" },
+    forgekeeper: { name: "The Forgekeeper", icon: "🧙" }
+  };
+
+  var TOWN = [
+    "############################",
+    "#..........................#",
+    "#...####..........####.....#",
+    "#...####..........####.....#",
+    "#....S..............I......#",
+    "#..........................#",
+    "#..........B...............#",
+    "#..........................#",
+    "#....E........@..........P.#",
+    "#..........................#",
+    "#...##..................##.#",
+    "#...##..................##.#",
+    "#..........................#",
+    "############################"
+  ];
+
+  var CHAPTERS = [
+    { title: "A Dimming Light", giver: "elder", zone: "hollow",
+      goal: { type: "collect", items: { kelp: 3, shell: 2 }, text: "Bring Elder Nautilus 3 Kelp and 2 Shells" },
+      intro: ["Little forger! You woke at the right moment. Look at the Hearth lamp. It flickers.",
+        "The Tide Heart, the great current that warms our seas, is failing. Even the kelp grows thin.",
+        "Start small. Gather 3 Kelp and 2 Shells from the Shallows through the portal to the east, and I will rekindle the lamp."],
+      waiting: ["Three Kelp and two Shells. The Shallows lie through the portal to the east. Walk onto glowing finds to gather them."],
+      outro: ["The lamp burns brighter! Take these tonics, you will need them.", "The real trouble is the Crab King, who now taxes every tide pool in the Shallows."],
+      reward: { gold: 25, items: { potion: 2 } } },
+    { title: "The Crab King's Toll", giver: "elder", zone: "hollow",
+      goal: { type: "boss", zone: "shallows", text: "Defeat the Crab King in the Shallows" },
+      intro: ["The Crab King has seized the Shallows and drinks what is left of the Heart's light.",
+        "Defeat him in the far corner of the Shallows, where the red ring pulses. Craft a Shell blade first if you can."],
+      waiting: ["The Crab King waits at the far end of the Shallows. Mind the red ring, and carry tonics."],
+      outro: ["The King is toppled! His crown holds a Tide Charm that hums with the Heart's own song.",
+        "The Kelp Forest opens to you now. Seek Mossback the turtle there."],
+      reward: { gold: 60, items: { potion: 2 } } },
+    { title: "Whispers in the Kelp", giver: "mossback", zone: "kelp",
+      goal: { type: "kill", zone: "kelp", n: 6, text: "Defeat 6 foes in the Kelp Forest" },
+      intro: ["Slowly, slowly... The forest is restless. Something drives my kin mad.",
+        "Thin the thrashing beasts, six of them, and I will tell you what the currents whisper."],
+      waiting: ["Six beasts, little one. The forest is thick, but your arms are many."],
+      outro: ["The whispers say the Tide Queen of the Reef weeps black ink. The Void has touched her.",
+        "The Reef is open to you. Free her, and the rest will follow."],
+      reward: { gold: 90, items: { potion: 3 } } },
+    { title: "The Tide Queen's Sorrow", giver: "nerissa", zone: "reef",
+      goal: { type: "boss", zone: "reef", text: "Defeat the Tide Queen in the Coral Reef" },
+      intro: ["Please... my queen was kind once. Now the Void speaks through her.",
+        "Defeat her, gently if you can, but defeat her. The Abyss beyond holds the answers."],
+      waiting: ["The Queen waits where the coral is darkest. Be brave."],
+      outro: ["She is herself again. Before she faded, she gave this Pearl Compass. It points to the Abyss.",
+        "Beware the Leviathan. It guards the last Lantern."],
+      reward: { gold: 150, items: { pearl: 2 } } },
+    { title: "Lanterns in the Dark", giver: "lamplighter", zone: "abyss",
+      goal: { type: "boss", zone: "abyss", text: "Defeat the Leviathan in the Abyss" },
+      intro: ["Light, traveler! Every lantern in the Abyss has gone out except mine.",
+        "The Leviathan swallows the glow. Slay it and the dark will lift."],
+      waiting: ["The Leviathan lurks at the deepest edge of the Abyss. Bring your best gear."],
+      outro: ["The Abyss glows again! Take this ink and these pearls.",
+        "A ship sank in the Wreck long ago, carrying a piece of the Tide Heart. Old Barnacle knows the tale."],
+      reward: { gold: 250, items: { ink: 2, pearl: 2, potion: 3 } } },
+    { title: "The Captain's Log", giver: "barnacle", zone: "wreck",
+      goal: { type: "collect", items: { brass: 3, timber: 3 }, text: "Bring Old Barnacle 3 Brass cogs and 3 Driftwood" },
+      intro: ["Aye, I served on the Maelstrom, the ship that carried the Tide Heart's core.",
+        "The Captain swore to keep it from the Void, and the Void took him instead.",
+        "Bring me 3 Brass cogs and 3 Driftwood, and I will rebuild his compass and read you the log."],
+      waiting: ["Brass cogs and Driftwood, lad. The Wreck is full of both."],
+      outro: ["Here it is... 'The core was not stolen. I hid it in the Black Trench, where only the Void can reach.'",
+        "Now the Captain himself must be laid to rest. He drifts at the far end of the Wreck."],
+      reward: { gold: 200, items: {} } },
+    { title: "The Ghost Captain", giver: "barnacle", zone: "wreck",
+      goal: { type: "boss", zone: "wreck", text: "Defeat the Ghost Captain in the Sunken Wreck" },
+      intro: ["He was my friend. End his torment."],
+      waiting: ["The Captain walks the far end of the Wreck. Go gently, and strike true."],
+      outro: ["He is at peace... and he left a Heartkey. The Black Trench will open to you.",
+        "The Void Maw waits there, hungry for the core. Go, forger. The sea is counting on you."],
+      reward: { gold: 400, items: { trophy: 1 } } },
+    { title: "The Void Maw", giver: "forgekeeper", zone: "trench",
+      goal: { type: "boss", zone: "trench", text: "Defeat the Void Maw in the Black Trench" },
+      intro: ["So you came. I tended the forge at the world's heart until the Void rose.",
+        "The Maw feeds on the Tide Heart's core. Strike it down, and the current will flow again."],
+      waiting: ["The Maw waits at the bottom of the Trench. Bring everything you have forged."],
+      outro: ["The Maw shrieks and shatters. The Heart's core blazes, and the whole sea exhales.",
+        "The tides are restored, because of you. But the deep is wide and new dangers dive. Rebirth, grow stronger, and the Trench will always welcome you."],
+      reward: { gold: 1000, items: { trophy: 2 } } }
+  ];
+
+  var INTRO_LINES = ["The sea is dimming. Currents stall, and the old lights go out one by one.",
+    "You wake in Anemone Hollow, a small octopus with a forge-born spark and a very big job.",
+    "Walk into people to talk. Speak to Elder Nautilus first. M opens the menu."];
+
+  var BARD_LINES = [
+    ["They say the Hearth lamp was lit by the first forger. Funny, it never flickered before."],
+    ["I wrote a song about the Crab King. It rhymes terribly. He took offense."],
+    ["Mossback tells slow stories, but they are never wrong."],
+    ["The Tide Queen used to sing at dusk. The reef has been silent since."],
+    ["Lanterns going out in the Abyss... I do not like that one bit."],
+    ["Barnacle will not say what he saw aboard the Maelstrom. Not for any coin."],
+    ["Ghosts are just sailors who forgot the way home."],
+    ["The tide is back and I have a new song. It rhymes this time. Mostly."]
+  ];
+
+  var SELL = { kelp: 2, shell: 3, coral: 5, pearl: 12, scale: 4, fang: 8, ink: 10, trident: 25, timber: 5, brass: 10, glowcap: 12, abyssite: 35, trophy: 60 };
+  var BUY = { potion: 20, bigpotion: 90 };
 
   var RECIPES = [
     { id: "potion", name: "Tide tonic", desc: "Heal 40 HP when used.", cost: { kelp: 3, shell: 1 }, kind: "consumable", heal: 40 },
@@ -71,7 +192,8 @@
     { id: "kills-10", name: "Predator", desc: "Defeat 10 foes.", test: function (s) { return s.stats.kills >= 10; } },
     { id: "kills-100", name: "Apex", desc: "Defeat 100 foes.", test: function (s) { return s.stats.kills >= 100; } },
     { id: "boss-1", name: "Crowned", desc: "Defeat a boss.", test: function (s) { return s.stats.bosses >= 1; } },
-    { id: "boss-5", name: "Tyrant of the deep", desc: "Defeat every boss.", test: function (s) { return s.stats.bossIds.length >= ZONES.length; } },
+    { id: "boss-5", name: "Tyrant of the deep", desc: "Defeat every boss.", test: function (s) { return s.stats.bossIds.length >= ZONES.filter(function (z) { return z.boss; }).length; } },
+    { id: "tide", name: "Tide restored", desc: "Finish the story.", test: function (s) { return !!s.story.ended; } },
     { id: "craft-5", name: "Tinkerer", desc: "Craft 5 things.", test: function (s) { return s.stats.crafted >= 5; } },
     { id: "level-10", name: "Seasoned", desc: "Reach level 10.", test: function (s) { return s.level >= 10 || s.stats.bestLevel >= 10; } },
     { id: "rich", name: "Pearl baron", desc: "Hold 1000 pearls.", test: function (s) { return s.gold >= 1000; } },
@@ -79,11 +201,11 @@
   ];
 
   var TABS = [["items", "Items"], ["forge", "Forge"], ["status", "Status"], ["quests", "Quests"],
-    ["travel", "Travel"], ["rebirth", "Rebirth"], ["options", "Options"]];
+    ["shop", "Shop"], ["travel", "Travel"], ["rebirth", "Rebirth"], ["options", "Options"]];
 
   function fresh() {
     return {
-      level: 1, xp: 0, hp: 50, gold: 0, inv: {}, weapon: null, armor: null, zone: "shallows", log: [],
+      level: 1, xp: 0, hp: 50, gold: 0, inv: {}, weapon: null, armor: null, zone: "hollow", log: [], story: { ch: 0, state: "new", prog: 0, chests: {}, ended: false, intro: false },
       shards: 0, ach: {}, mute: false, last: Date.now(),
       stats: { gathered: 0, kills: 0, bosses: 0, bossIds: [], crafted: 0, bestLevel: 1 }
     };
@@ -118,9 +240,13 @@
         var merged = Object.assign(base, d);
         merged.stats = Object.assign(base.stats, d.stats || {});
         merged.ach = d.ach || {};
+        if (!d.story) { merged.story = base.story; merged.zone = "hollow"; }
+        else merged.story = Object.assign(base.story, d.story, { chests: d.story.chests || {} });
         if (!Array.isArray(merged.stats.bossIds)) merged.stats.bossIds = [];
         if (typeof merged.last !== "number") merged.last = Date.now();
-        if (!ZONES.some(function (z) { return z.id === merged.zone; })) merged.zone = "shallows";
+        if (!ZONES.some(function (z) { return z.id === merged.zone; })) merged.zone = "hollow";
+        var mz = ZONES.find(function (z) { return z.id === merged.zone; });
+        if (merged.level < mz.level || merged.story.ch < mz.gate) merged.zone = "hollow";
         return merged;
       }
     } catch (e) { /* ignore corrupt save */ }
@@ -194,58 +320,102 @@
     };
   }
 
-  function flood(map, from) {
+  function flood(map, mw, mh, from) {
     var seen = [];
-    for (var y = 0; y < MH; y++) { seen.push([]); for (var x = 0; x < MW; x++) seen[y].push(false); }
+    for (var y = 0; y < mh; y++) { seen.push([]); for (var x = 0; x < mw; x++) seen[y].push(false); }
     var q = [from]; seen[from.y][from.x] = true;
     while (q.length) {
       var p = q.pop();
       [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
         var nx = p.x + d[0], ny = p.y + d[1];
-        if (nx >= 0 && ny >= 0 && nx < MW && ny < MH && !seen[ny][nx] && map[ny][nx] === 0) { seen[ny][nx] = true; q.push({ x: nx, y: ny }); }
+        if (nx >= 0 && ny >= 0 && nx < mw && ny < mh && !seen[ny][nx] && map[ny][nx] === 0) { seen[ny][nx] = true; q.push({ x: nx, y: ny }); }
       });
     }
     return seen;
   }
 
+  function makeMini(map, mw, mh, th) {
+    var c = document.createElement("canvas");
+    c.width = mw * 2; c.height = mh * 2;
+    var g = c.getContext("2d");
+    for (var y = 0; y < mh; y++) for (var x = 0; x < mw; x++) {
+      g.fillStyle = map[y][x] === 1 ? "rgba(20,20,40,0.85)" : "rgba(160,220,230,0.55)";
+      g.fillRect(x * 2, y * 2, 2, 2);
+    }
+    return c;
+  }
+
+  function buildTown(z) {
+    var mh = TOWN.length, mw = TOWN[0].length, map = [], npcs = [], spawn = { x: 2, y: 2 }, portal = { x: 2, y: 3 };
+    var ids = { E: "elder", S: "shop", I: "inn", B: "bard" };
+    for (var y = 0; y < mh; y++) {
+      map.push([]);
+      for (var x = 0; x < mw; x++) {
+        var ch = TOWN[y].charAt(x);
+        map[y].push(ch === "#" ? 1 : 0);
+        if (ch === "@") spawn = { x: x, y: y };
+        else if (ch === "P") portal = { x: x, y: y };
+        else if (ids[ch]) npcs.push({ id: ids[ch], x: x, y: y });
+      }
+    }
+    return { zone: z, map: map, mw: mw, mh: mh, free: [], spawn: spawn, portal: portal, npcs: npcs, nodes: [], foes: [], chests: [],
+      boss: null, mini: makeMini(map, mw, mh, z.theme) };
+  }
+
   function buildWorld(z) {
+    if (z.town) return buildTown(z);
+    var mw = 44, mh = 30;
     var r = rng(hashStr(z.id));
     var map = [];
     var y, x;
-    for (y = 0; y < MH; y++) {
+    for (y = 0; y < mh; y++) {
       map.push([]);
-      for (x = 0; x < MW; x++) map[y].push(x === 0 || y === 0 || x === MW - 1 || y === MH - 1 ? 1 : (r() < 0.11 ? 1 : 0));
+      for (x = 0; x < mw; x++) map[y].push(x === 0 || y === 0 || x === mw - 1 || y === mh - 1 ? 1 : (r() < 0.12 ? 1 : 0));
     }
-    var spawn = { x: MW >> 1, y: MH >> 1 };
+    var spawn = { x: mw >> 1, y: mh >> 1 };
     var portal = { x: spawn.x - 3, y: spawn.y };
-    var bossPos = { x: MW - 4, y: MH - 4 };
-    [spawn, portal, bossPos].forEach(function (p) {
-      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) map[p.y + dy][p.x + dx] = 0;
-    });
-    var reach = flood(map, spawn);
+    var npcPos = { x: spawn.x + 3, y: spawn.y };
+    var bossPos = { x: mw - 4, y: mh - 4 };
+    for (y = spawn.y - 1; y <= spawn.y + 1; y++) for (x = spawn.x - 4; x <= spawn.x + 4; x++) map[y][x] = 0;
+    for (y = bossPos.y - 1; y <= bossPos.y + 1; y++) for (x = bossPos.x - 1; x <= bossPos.x + 1; x++) map[y][x] = 0;
+    var reach = flood(map, mw, mh, spawn);
     if (!reach[bossPos.y][bossPos.x]) {
       for (x = spawn.x; x <= bossPos.x; x++) map[spawn.y][x] = 0;
       for (y = spawn.y; y <= bossPos.y; y++) map[y][bossPos.x] = 0;
-      reach = flood(map, spawn);
+      reach = flood(map, mw, mh, spawn);
     }
     var free = [];
-    for (y = 1; y < MH - 1; y++) for (x = 1; x < MW - 1; x++) {
+    for (y = 1; y < mh - 1; y++) for (x = 1; x < mw - 1; x++) {
       if (!reach[y][x]) map[y][x] = 1;
-      else if (Math.abs(x - spawn.x) + Math.abs(y - spawn.y) > 3 && Math.abs(x - bossPos.x) + Math.abs(y - bossPos.y) > 3 &&
-        Math.abs(x - portal.x) + Math.abs(y - portal.y) > 1) free.push({ x: x, y: y });
+      else if (Math.abs(x - spawn.x) <= 5 && Math.abs(y - spawn.y) <= 2) continue;
+      else if (Math.abs(x - bossPos.x) + Math.abs(y - bossPos.y) > 3) free.push({ x: x, y: y });
     }
-    var w = { zone: z, map: map, free: free, spawn: spawn, portal: portal, nodes: [], foes: [], boss: { x: bossPos.x, y: bossPos.y, dead: 0 } };
+    var w = { zone: z, map: map, mw: mw, mh: mh, free: free, spawn: spawn, portal: portal, npcs: [], nodes: [], foes: [], chests: [],
+      boss: { x: bossPos.x, y: bossPos.y, dead: 0 }, mini: makeMini(map, mw, mh, z.theme) };
+    if (z.npc) w.npcs.push({ id: z.npc, x: npcPos.x, y: npcPos.y });
+    var rc = rng(hashStr(z.id + ":chests"));
+    var guard = 0;
+    while (w.chests.length < 3 && guard++ < 200) {
+      var p = free[Math.floor(rc() * free.length)];
+      if (Math.abs(p.x - spawn.x) + Math.abs(p.y - spawn.y) < 10) continue;
+      if (w.chests.some(function (c) { return c.x === p.x && c.y === p.y; })) continue;
+      w.chests.push({ x: p.x, y: p.y, id: z.id + ":" + w.chests.length });
+    }
     var i;
-    for (i = 0; i < 9; i++) w.nodes.push(placeNode(w, { gone: 0 }));
-    for (i = 0; i < 5; i++) w.foes.push(placeFoe(w, { dead: 0, next: now() + rnd(300, 900) }));
+    for (i = 0; i < 14; i++) w.nodes.push(placeNode(w, { gone: 0 }));
+    for (i = 0; i < 8; i++) w.foes.push(placeFoe(w, { dead: 0, next: now() + rnd(300, 900) }));
     return w;
   }
+
+  function chestOpen(c) { return !!s.story.chests[c.id]; }
 
   function occupied(w, x, y) {
     if (x === hero.x && y === hero.y) return true;
     if (x === w.portal.x && y === w.portal.y) return true;
-    if (x === w.boss.x && y === w.boss.y) return true;
-    return w.nodes.some(function (n) { return !n.gone && n.x === x && n.y === y; }) ||
+    if (w.boss && x === w.boss.x && y === w.boss.y) return true;
+    return w.npcs.some(function (n) { return n.x === x && n.y === y; }) ||
+      w.chests.some(function (c) { return c.x === x && c.y === y; }) ||
+      w.nodes.some(function (n) { return !n.gone && n.x === x && n.y === y; }) ||
       w.foes.some(function (f) { return !f.dead && f.x === x && f.y === y; });
   }
   function pickFree(w, minDist) {
@@ -268,6 +438,13 @@
     return f;
   }
 
+  function canEnter(z) { return s.level >= z.level && s.story.ch >= z.gate; }
+  function lockReason(z) {
+    if (s.story.ch < z.gate) return "Story: finish \"" + CHAPTERS[z.gate - 1].title + "\"";
+    if (s.level < z.level) return "Needs level " + z.level;
+    return "";
+  }
+
   function enterZone(id, silent) {
     s.zone = id;
     world = buildWorld(zone());
@@ -275,6 +452,146 @@
     banner = { text: zone().name, t0: now() };
     if (!silent) log("You swim into the " + zone().name + ".", "info");
     save();
+  }
+
+  /* ---------- story and dialogue ---------- */
+  var dialog = null;
+
+  function zoneById(id) { return ZONES.find(function (z) { return z.id === id; }); }
+  function curChapter() { return CHAPTERS[s.story.ch] || null; }
+
+  function startDialog(speaker, lines, done) {
+    dialog = { speaker: speaker, lines: lines, i: 0, done: done || null };
+    keys = {}; taps = {};
+    render();
+  }
+  function advanceDialog() {
+    if (!dialog) return;
+    dialog.i++;
+    if (dialog.i >= dialog.lines.length) {
+      var d = dialog.done;
+      dialog = null;
+      if (d) d();
+    }
+    render();
+  }
+
+  function goalMet(ch) {
+    var g = ch.goal;
+    if (g.type === "collect") return Object.keys(g.items).every(function (k) { return (s.inv[k] || 0) >= g.items[k]; });
+    if (g.type === "boss") return s.story.prog >= 1;
+    return s.story.prog >= g.n;
+  }
+  function goalProgress(ch) {
+    var g = ch.goal;
+    if (g.type === "collect") return Object.keys(g.items).map(function (k) { return itemName(k) + " " + Math.min(s.inv[k] || 0, g.items[k]) + "/" + g.items[k]; }).join(", ");
+    if (g.type === "boss") return s.story.prog >= 1 ? "done" : "0/1";
+    return Math.min(s.story.prog, g.n) + "/" + g.n;
+  }
+
+  function questLine() {
+    var ch = curChapter();
+    if (!ch) return "The tide is restored. Explore, rebirth, grow.";
+    var label = "Ch." + (s.story.ch + 1) + " " + ch.title + ": ";
+    if (s.story.state === "new") return label + "talk to " + NPCS[ch.giver].name + " in " + zoneById(ch.zone).name;
+    if (goalMet(ch)) return label + "return to " + NPCS[ch.giver].name;
+    return label + ch.goal.text + " (" + goalProgress(ch) + ")";
+  }
+
+  function storyKill(isBoss) {
+    var ch = curChapter();
+    if (!ch || s.story.state !== "active" || goalMet(ch)) return;
+    var g = ch.goal;
+    if (g.type === "boss" && isBoss && g.zone === zone().id) s.story.prog = 1;
+    else if (g.type === "kill" && g.zone === zone().id) s.story.prog++;
+    else return;
+    if (goalMet(ch)) log("Objective complete! Return to " + NPCS[ch.giver].name + ".", "info");
+  }
+
+  function finishChapter(ch) {
+    if (ch.goal.type === "collect") Object.keys(ch.goal.items).forEach(function (k) { s.inv[k] -= ch.goal.items[k]; });
+    var parts = [];
+    if (ch.reward.gold) { s.gold += ch.reward.gold; parts.push(ch.reward.gold + " pearls"); }
+    Object.keys(ch.reward.items).forEach(function (k) { add(k, ch.reward.items[k]); parts.push(ch.reward.items[k] + " " + itemName(k)); });
+    log("Chapter complete: " + ch.title + "!" + (parts.length ? " Received " + parts.join(", ") + "." : ""), "info");
+    s.story.ch++;
+    s.story.state = "new";
+    s.story.prog = 0;
+    if (s.story.ch >= CHAPTERS.length) s.story.ended = true;
+    SFX.level();
+    checkAchievements();
+    save();
+  }
+
+  function talkNpc(npc) {
+    var def = NPCS[npc.id];
+    var ch = curChapter();
+    if (ch && ch.giver === npc.id && ch.zone === zone().id) {
+      if (s.story.state === "new") {
+        startDialog(def.name, ch.intro, function () {
+          s.story.state = "active";
+          s.story.prog = 0;
+          log("New chapter: " + ch.title + ".", "info");
+          save();
+        });
+      } else if (goalMet(ch)) startDialog(def.name, ch.outro, function () { finishChapter(ch); });
+      else startDialog(def.name, ch.waiting);
+      return;
+    }
+    if (npc.id === "shop") startDialog(def.name, ["Welcome to the Hollow's finest stall. Sell me your spoils, or buy a tonic."], function () { openMenu("shop"); });
+    else if (npc.id === "inn") {
+      startDialog(def.name, ["Rest, little forger. It is on the house."], function () {
+        s.hp = maxHp();
+        log("You rest at the inn and feel renewed.", "good");
+        SFX.level();
+        save();
+      });
+    } else if (npc.id === "bard") startDialog(def.name, BARD_LINES[Math.min(s.story.ch, BARD_LINES.length - 1)]);
+    else startDialog(def.name, ["Thank you again, forger. The sea remembers what you did."]);
+  }
+
+  function openChest(c) {
+    var z = zone();
+    var g = rnd(10, 25) * Math.max(1, z.level);
+    var item = z.gather[rnd(0, z.gather.length - 1)];
+    var n = rnd(2, 4);
+    s.story.chests[c.id] = 1;
+    s.gold += g;
+    add(item, n);
+    var extra = "";
+    if (Math.random() < 0.5) { add("potion", 1); extra = " and a Tide tonic"; }
+    log("Treasure! " + g + " pearls, " + n + " " + itemName(item) + extra + ".", "good");
+    worldFx("🎁 +" + g, "#fde68a", c.x, c.y);
+    SFX.win();
+    save();
+    render();
+  }
+
+  function startIntro() {
+    if (s.story.intro) return;
+    s.story.intro = true;
+    save();
+    startDialog("", INTRO_LINES);
+  }
+
+  function sellItem(k, n) {
+    n = Math.min(n, s.inv[k] || 0);
+    if (!n || !SELL[k]) return;
+    s.inv[k] -= n;
+    s.gold += n * SELL[k];
+    log("Sold " + n + " " + itemName(k) + " for " + n * SELL[k] + " pearls.", "good");
+    SFX.gather();
+    save();
+    render();
+  }
+  function buyItem(id) {
+    if (s.gold < BUY[id]) return;
+    s.gold -= BUY[id];
+    add(id, 1);
+    log("Bought a " + recipe(id).name + ".", "good");
+    SFX.craft();
+    save();
+    render();
   }
 
   /* ---------- effects ---------- */
@@ -325,9 +642,13 @@
 
   function tryMove(dx, dy) {
     var nx = hero.x + dx, ny = hero.y + dy;
-    if (nx < 0 || ny < 0 || nx >= MW || ny >= MH || world.map[ny][nx] === 1) return;
+    if (nx < 0 || ny < 0 || nx >= world.mw || ny >= world.mh || world.map[ny][nx] === 1) return;
     var t = now();
-    if (world.boss.x === nx && world.boss.y === ny && !world.boss.dead) { startBattle(world.boss, true); return; }
+    var npc = world.npcs.find(function (n) { return n.x === nx && n.y === ny; });
+    if (npc) { talkNpc(npc); return; }
+    var chest = world.chests.find(function (c) { return c.x === nx && c.y === ny; });
+    if (chest) { if (!chestOpen(chest)) openChest(chest); return; }
+    if (world.boss && world.boss.x === nx && world.boss.y === ny && !world.boss.dead) { startBattle(world.boss, true); return; }
     var foe = world.foes.find(function (f) { return !f.dead && f.x === nx && f.y === ny; });
     if (foe) { startBattle(foe, false); return; }
     hero.x = nx; hero.y = ny;
@@ -340,6 +661,7 @@
   }
 
   function updateWorld(t) {
+    if (dialog) { taps = {}; return; }
     var tapped = taps.up || taps.down || taps.left || taps.right;
     var dx = (keys.right || taps.right ? 1 : 0) - (keys.left || taps.left ? 1 : 0);
     var dy = (keys.down || taps.down ? 1 : 0) - (keys.up || taps.up ? 1 : 0);
@@ -351,7 +673,7 @@
       if (mode !== "world" || menuOpen) return;
     }
     world.nodes.forEach(function (n) { if (n.gone && t > n.gone) placeNode(world, n); });
-    if (world.boss.dead && t > world.boss.dead) world.boss.dead = 0;
+    if (world.boss && world.boss.dead && t > world.boss.dead) world.boss.dead = 0;
     world.foes.forEach(function (f) {
       if (f.dead) { if (t > f.dead) placeFoe(world, f); return; }
       if (t < f.next) return;
@@ -433,6 +755,7 @@
         var zid = zone().id;
         if (s.stats.bossIds.indexOf(zid) < 0) s.stats.bossIds.push(zid);
       }
+      storyKill(enemy.boss);
       SFX.win();
       gainXp(f.xp);
       battle.over = true;
@@ -554,18 +877,19 @@
     var gain = rebirthShards();
     if (!window.confirm("Rebirth? You reset level, gear, items and pearls, and gain " + gain +
       " Tide shard" + (gain > 1 ? "s" : "") + " (+" + gain * 10 + "% attack and XP forever).")) return;
-    var keep = { shards: s.shards + gain, ach: s.ach, mute: s.mute, stats: s.stats };
+    var story = Object.assign({}, s.story, { chests: {} });
+    var keep = { shards: s.shards + gain, ach: s.ach, mute: s.mute, stats: s.stats, story: story };
     keep.stats.bestLevel = Math.max(keep.stats.bestLevel, s.level);
     s = Object.assign(fresh(), keep);
     log("You are reborn with " + s.shards + " Tide shard" + (s.shards > 1 ? "s" : "") + ".", "info");
     checkAchievements();
-    enterZone("shallows", true);
+    enterZone("hollow", true);
     render();
   }
 
   function travel(id) {
     var z = ZONES.find(function (q) { return q.id === id; });
-    if (!z || s.level < z.level || enemy) return;
+    if (!z || !canEnter(z) || enemy) return;
     $("ff").focus({ preventScroll: true });
     menuOpen = false;
     enterZone(id);
@@ -575,7 +899,7 @@
   function offlineProgress() {
     var minutes = Math.min((now() - s.last) / 60000, OFFLINE_CAP_MINUTES);
     if (!(minutes >= OFFLINE_MIN_MINUTES)) return;
-    var z = zone();
+    var z = zone().town ? zoneById("shallows") : zone();
     var count = Math.min(240, Math.floor(minutes / 2));
     var got = {};
     for (var i = 0; i < count; i++) {
@@ -667,6 +991,17 @@
   }
 
   function tabQuests(body) {
+    body.appendChild(el("h3", "", "Story"));
+    var sl = el("ul", "ff-list ff-quests");
+    CHAPTERS.forEach(function (c, i) {
+      var done = i < s.story.ch;
+      var li = el("li", done ? "done" : "");
+      li.appendChild(el("strong", "", (done ? "✅ " : i === s.story.ch ? "➡️ " : "▫️ ") + "Ch." + (i + 1) + " " + (done || i === s.story.ch ? c.title : "???")));
+      if (i === s.story.ch) li.appendChild(el("span", "dim", questLine()));
+      sl.appendChild(li);
+    });
+    body.appendChild(sl);
+    body.appendChild(el("h3", "", "Achievements"));
     var list = el("ul", "ff-list ff-quests");
     ACHIEVEMENTS.forEach(function (a) {
       var done = !!s.ach[a.id];
@@ -683,8 +1018,8 @@
     var list = el("ul", "ff-list");
     ZONES.forEach(function (z) {
       var li = el("li");
-      var locked = s.level < z.level;
-      li.appendChild(el("span", "", (locked ? "🔒 " : "") + z.name + " (Lv " + z.level + ")" + (z.id === s.zone ? " · here" : "")));
+      var locked = !canEnter(z);
+      li.appendChild(el("span", "", (locked ? "🔒 " : "") + z.name + " (Lv " + z.level + ")" + (z.id === s.zone ? " · here" : "") + (locked ? " — " + lockReason(z) : "")));
       li.appendChild(button("Go", "ff-btn", function () { travel(z.id); }, locked || z.id === s.zone));
       list.appendChild(li);
     });
@@ -706,14 +1041,34 @@
       if (window.confirm("Erase all progress, including Tide shards?")) {
         s = fresh();
         log("A new dive begins.", "info");
-        enterZone("shallows", true);
+        enterZone("hollow", true);
         render();
+        startIntro();
       }
     }));
     body.appendChild(el("p", "dim", "Controls: arrows or WASD to swim, M or Esc for the menu. In battle: arrows and Enter, or tap."));
   }
 
-  var TAB_FN = { items: tabItems, forge: tabForge, status: tabStatus, quests: tabQuests, travel: tabTravel, rebirth: tabRebirth, options: tabOptions };
+  function tabShop(body) {
+    body.appendChild(el("p", "dim", "Buy tonics or sell your spoils."));
+    var list = el("ul", "ff-list");
+    Object.keys(BUY).forEach(function (id) {
+      var li = el("li");
+      li.appendChild(el("span", "", recipe(id).name + " — " + BUY[id] + " pearls"));
+      li.appendChild(button("Buy", "ff-btn", function () { buyItem(id); }, s.gold < BUY[id]));
+      list.appendChild(li);
+    });
+    Object.keys(s.inv).filter(function (k) { return s.inv[k] > 0 && SELL[k]; }).forEach(function (k) {
+      var li = el("li");
+      li.appendChild(el("span", "", ITEMS[k][0] + " " + itemName(k) + " ×" + s.inv[k] + " — " + SELL[k] + " each"));
+      li.appendChild(button("Sell 1", "ff-btn", function () { sellItem(k, 1); }));
+      li.appendChild(button("Sell all", "ff-btn", function () { sellItem(k, s.inv[k]); }));
+      list.appendChild(li);
+    });
+    body.appendChild(list);
+  }
+
+  var TAB_FN = { shop: tabShop, items: tabItems, forge: tabForge, status: tabStatus, quests: tabQuests, travel: tabTravel, rebirth: tabRebirth, options: tabOptions };
 
   function renderMenu() {
     var menu = $("menu");
@@ -723,7 +1078,7 @@
     var nav = $("menu-nav");
     nav.textContent = "";
     var selectedTab;
-    TABS.forEach(function (t) {
+    TABS.filter(function (t) { return t[0] !== "shop" || zone().town; }).forEach(function (t) {
       var b = button(t[1], "ff-tab", function () { menuTab = t[0]; render(); });
       b.setAttribute("aria-pressed", String(menuTab === t[0]));
       if (menuTab === t[0]) selectedTab = b;
@@ -732,6 +1087,7 @@
     nav.appendChild(button("Close", "ff-tab ff-close", closeMenu));
     var body = $("menu-body");
     body.textContent = "";
+    if (menuTab === "shop" && !zone().town) menuTab = "items";
     body.appendChild(el("h2", "", TABS.filter(function (t) { return t[0] === menuTab; })[0][1]));
     TAB_FN[menuTab](body);
     if (restoreTabFocus && selectedTab) selectedTab.focus({ preventScroll: true });
@@ -744,6 +1100,15 @@
     $("st-level").textContent = s.level;
     $("st-gold").textContent = s.gold;
     $("zone-name").textContent = zone().name;
+    $("quest-line").textContent = questLine();
+  }
+
+  function renderDialog() {
+    var d = $("dialog");
+    d.hidden = !dialog;
+    if (!dialog) return;
+    $("dialog-speaker").textContent = dialog.speaker;
+    $("dialog-text").textContent = dialog.lines[dialog.i];
   }
 
   function renderBattleMenu() {
@@ -785,7 +1150,7 @@
       ["north", 0, -1], ["east", 1, 0], ["south", 0, 1], ["west", -1, 0]
     ].map(function (d) {
       var x = hero.x + d[1], y = hero.y + d[2];
-      return d[0] + " " + (x < 0 || y < 0 || x >= MW || y >= MH || world.map[y][x] === 1 ? "wall" : "clear");
+      return d[0] + " " + (x < 0 || y < 0 || x >= world.mw || y >= world.mh || world.map[y][x] === 1 ? "wall" : "clear");
     });
     var nodes = world.nodes.filter(function (n) { return !n.gone; }).map(function (n) {
       return ITEMS[n.item][1] + " at column " + (n.x + 1) + ", row " + (n.y + 1);
@@ -793,14 +1158,24 @@
     var foes = world.foes.filter(function (f) { return !f.dead; }).map(function (f) {
       return f.def.name + " at column " + (f.x + 1) + ", row " + (f.y + 1);
     });
+    var people = (world.npcs || []).map(function (n) {
+      return NPCS[n.id].name + " at column " + (n.x + 1) + ", row " + (n.y + 1);
+    });
+    var chests = (world.chests || []).filter(function (c) { return !chestOpen(c); }).map(function (c) {
+      return "chest at column " + (c.x + 1) + ", row " + (c.y + 1);
+    });
     var text = zone().name + ". You are at column " + (hero.x + 1) + ", row " + (hero.y + 1) + ". " +
       "Adjacent tiles: " + directions.join(", ") + ". ";
     text += "Gather nodes: " + (nodes.length ? nodes.join("; ") : "none") + ". ";
     text += "Foes: " + (foes.length ? foes.join("; ") : "none") + ". ";
-    text += world.boss.dead ? "The boss is defeated. " :
-      "Boss " + zone().boss.name + " at column " + (world.boss.x + 1) + ", row " + (world.boss.y + 1) + ". ";
-    text += "Portal at column " + (world.portal.x + 1) + ", row " + (world.portal.y + 1) + ". " +
-      "Swim with the arrow keys or WASD.";
+    if (people.length) text += "People: " + people.join("; ") + ". ";
+    if (chests.length) text += "Chests: " + chests.join("; ") + ". ";
+    if (world.boss) {
+      text += world.boss.dead ? "The boss is defeated. " :
+        "Boss " + zone().boss.name + " at column " + (world.boss.x + 1) + ", row " + (world.boss.y + 1) + ". ";
+    }
+    if (world.portal) text += "Portal at column " + (world.portal.x + 1) + ", row " + (world.portal.y + 1) + ". ";
+    text += "Swim with the arrow keys or WASD.";
     if (worldStatus.textContent !== text) worldStatus.textContent = text;
   }
 
@@ -811,6 +1186,7 @@
     s.log.slice(0, 3).reverse().forEach(function (e) { lg.appendChild(el("p", e.c, e.m)); });
     renderBattleMenu();
     renderMenu();
+    renderDialog();
     $("ff").classList.toggle("in-battle", mode === "battle");
     renderGameStatus();
   }
@@ -847,8 +1223,8 @@
 
   function drawWorld(t) {
     var th = zone().theme;
-    var camX = clamp(hero.x * T + T / 2 - W / 2, 0, MW * T - W);
-    var camY = clamp(hero.y * T + T / 2 - H / 2, 0, MH * T - H);
+    var camX = clamp(hero.x * T + T / 2 - W / 2, 0, world.mw * T - W);
+    var camY = clamp(hero.y * T + T / 2 - H / 2, 0, world.mh * T - H);
     camX = Math.round(camX); camY = Math.round(camY);
     ctx.fillStyle = th.bg;
     ctx.fillRect(0, 0, W, H);
@@ -856,7 +1232,7 @@
     ctx.translate(-camX, -camY);
     var x0 = Math.floor(camX / T), y0 = Math.floor(camY / T);
     var x, y;
-    for (y = y0; y <= Math.min(MH - 1, y0 + VH); y++) for (x = x0; x <= Math.min(MW - 1, x0 + VW); x++) {
+    for (y = y0; y <= Math.min(world.mh - 1, y0 + VH); y++) for (x = x0; x <= Math.min(world.mw - 1, x0 + VW); x++) {
       if (world.map[y][x] === 1) {
         ctx.fillStyle = th.wall;
         ctx.fillRect(x * T, y * T, T, T);
@@ -883,7 +1259,7 @@
       ctx.beginPath(); ctx.arc(n.x * T + T / 2, n.y * T + T / 2, T / 2.2, 0, Math.PI * 2); ctx.fill();
       emoji(ITEMS[n.item][0], n.x * T + T / 2, n.y * T + T / 2 + bob, 16);
     });
-    if (!world.boss.dead) {
+    if (world.boss && !world.boss.dead) {
       var b = world.boss;
       ctx.strokeStyle = "rgba(248,113,113," + (reduceMotion ? 0.8 : 0.5 + 0.4 * Math.sin(t / 200)) + ")";
       ctx.lineWidth = 3;
@@ -891,6 +1267,19 @@
       shadow(b.x * T + T / 2, b.y * T + T - 2, 14);
       emoji(zone().boss.icon, b.x * T + T / 2, b.y * T + T / 2 + bob, 34);
     }
+    world.chests.forEach(function (c) {
+      shadow(c.x * T + T / 2, c.y * T + T - 3, 9);
+      emoji(chestOpen(c) ? "📭" : "🎁", c.x * T + T / 2, c.y * T + T / 2 + (chestOpen(c) ? 0 : bob), 18);
+    });
+    world.npcs.forEach(function (n) {
+      shadow(n.x * T + T / 2, n.y * T + T - 3, 9);
+      emoji(NPCS[n.id].icon, n.x * T + T / 2, n.y * T + T / 2 + bob, 22);
+      var ch = curChapter();
+      if (ch && ch.giver === n.id && ch.zone === zone().id) {
+        var mark = s.story.state === "new" ? "❗" : goalMet(ch) ? "❓" : "";
+        if (mark) emoji(mark, n.x * T + T / 2, n.y * T - 4 + bob, 14);
+      }
+    });
     world.foes.forEach(function (f) {
       if (f.dead) return;
       shadow(f.x * T + T / 2, f.y * T + T - 3, 8);
@@ -902,6 +1291,16 @@
     emoji("🐙", hero.x * T + T / 2, hero.y * T + T / 2 + bob, 22);
     drawFx("world", t);
     ctx.restore();
+
+    ctx.globalAlpha = 0.9;
+    ctx.drawImage(world.mini, 8, 58);
+    ctx.fillStyle = "#fde68a";
+    ctx.fillRect(8 + hero.x * 2 - 1, 58 + hero.y * 2 - 1, 4, 4);
+    world.npcs.forEach(function (n) { ctx.fillStyle = "#86efac"; ctx.fillRect(8 + n.x * 2, 58 + n.y * 2, 3, 3); });
+    if (world.boss && !world.boss.dead) { ctx.fillStyle = "#f87171"; ctx.fillRect(8 + world.boss.x * 2 - 1, 58 + world.boss.y * 2 - 1, 4, 4); }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = "#dfe6ff"; ctx.lineWidth = 1;
+    ctx.strokeRect(8, 58, world.mw * 2, world.mh * 2);
 
     var zi = ZONES.indexOf(zone());
     var cx = hero.x * T + T / 2 - camX, cy = hero.y * T + T / 2 - camY;
@@ -993,6 +1392,10 @@
   function onKeyDown(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var k = e.key;
+    if (dialog) {
+      if (k === "Enter" || k === " " || k === "z" || k === "Z" || k === "Escape" || k === "x" || k === "X") { e.preventDefault(); advanceDialog(); }
+      return;
+    }
     if (mode === "battle" && battle) {
       var opts = battleOptions();
       if (k === "ArrowUp" || k === "w") battle.cmd = (battle.cmd + opts.length - 1) % opts.length;
@@ -1019,7 +1422,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-dir]"), function (b) {
       var d = b.getAttribute("data-dir");
       var stop = function () { keys[d] = false; };
-      b.addEventListener("pointerdown", function (e) { e.preventDefault(); if (mode === "world" && !menuOpen) { keys[d] = true; taps[d] = true; } });
+      b.addEventListener("pointerdown", function (e) { e.preventDefault(); if (mode === "world" && !menuOpen && !dialog) { keys[d] = true; taps[d] = true; } });
       b.addEventListener("pointerup", stop);
       b.addEventListener("pointerleave", stop);
       b.addEventListener("pointercancel", stop);
@@ -1035,17 +1438,19 @@
   });
   window.addEventListener("blur", clearInput);
   ff.addEventListener("pointerdown", function (e) { if (e.target === canvas) ff.focus({ preventScroll: true }); });
+  $("dialog").addEventListener("click", advanceDialog);
   $("btn-menu").addEventListener("click", function () { if (menuOpen) closeMenu(); else openMenu(); });
   bindDpad();
 
   canvas.width = W * SCALE;
   canvas.height = H * SCALE;
 
-  if (!s.log.length) log("Welcome to Tidal Forge. Swim with the arrow keys, gather glowing finds, defeat foes, beat the boss.", "info");
+  if (!s.log.length) log("Welcome to Tidal Forge. Swim with the arrow keys and bump into friends to talk.", "info");
   offlineProgress();
   enterZone(s.zone, true);
   checkAchievements();
   save();
   render();
+  startIntro();
   requestAnimationFrame(frame);
 })();
