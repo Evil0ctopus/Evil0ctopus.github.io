@@ -8,7 +8,8 @@ Release binaries and manifests for the Flash section on [evil0ctopus.github.io](
 
 - Entries with `status: "ready"`, a valid manifest for the selected chip, and reachable nonempty binary parts enable ESP Web Tools Install.
 - `pending` / `coming-soon` keep Install disabled.
-- `link-out` opens an upstream installer (third-party drafts) — no local Install.
+- `link-out` opens the project's own repository for build/install instructions (e.g. POSEIDON-Zero, a Linux app rather than a flashable image) — no local Install.
+- Only Evil0ctopus projects are listed; do not add third-party firmware.
 
 ## Layout
 

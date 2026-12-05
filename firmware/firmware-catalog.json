@@ -274,105 +274,35 @@
       "tags": ["evil0ctopus", "deepwater", "cardputer-adv", "esp32-s3", "own-project"]
     },
     {
-      "id": "cyd-aura",
-      "name": "Aura (CYD weather widget)",
-      "shortDescription": "DRAFT / not wired. Third-party open-source weather forecast widget for classic ESP32-2432S028R CYD boards. Catalog placeholder only.",
-      "category": "cyd",
-      "boardLabel": "ESP32-2432S028R (CYD 2.8\u2033)",
-      "chipFamily": "ESP32",
-      "chipNote": "Classic CYD \u00b7 ESP32-WROOM \u00b7 ILI9341",
-      "mcuFamily": "esp32",
+      "id": "poseidon_zero",
+      "name": "POSEIDON-Zero",
+      "shortDescription": "Keyboard-first system and utility dashboard for the Linux-based CardputerZero. It is an app for the stock Linux OS, not a firmware image: build the arm64 .deb from source and install it on the device.",
+      "category": "evil0ctopus",
+      "boardLabel": "M5Stack CardputerZero (stock Linux OS)",
+      "chipFamily": "Linux arm64",
+      "chipNote": "Runs on the CardputerZero's stock Linux; no flashing or Web Serial involved",
+      "hardwareVerification": {
+        "status": "not-verified",
+        "label": "Not hardware-verified by this catalog",
+        "note": "See the source repository for what has been tested on a connected CardputerZero. No prebuilt package is published here yet."
+      },
+      "releaseHistoryUrl": "https://github.com/Evil0ctopus/poseidon_zero/releases",
+      "mcuFamily": "other",
       "installMethod": "link-out",
       "manifestUrl": null,
-      "upstreamUrl": "https://surrey-homeware.github.io/aura-installer/",
-      "repoUrl": "https://github.com/Surrey-Homeware/Aura",
-      "license": "See upstream repository",
-      "authorizedUseNote": "Third-party draft entry. Not reviewed or wired into Evil0ctopus Install. Use the upstream installer on hardware you own.",
+      "upstreamUrl": "https://github.com/Evil0ctopus/poseidon_zero",
+      "repoUrl": "https://github.com/Evil0ctopus/poseidon_zero",
+      "license": "See repository LICENSE",
+      "authorizedUseNote": "Educational and authorized use only, on hardware and networks you own or are explicitly permitted to test.",
+      "installSteps": [
+        "Clone the repository and install the build dependencies listed in its README (CMake 3.31+, Ninja, a cross toolchain for arm64).",
+        "Run ./deploy.sh to execute the cp0-cross-package workflow and produce dist/POSEIDON-Zero_*_arm64.deb.",
+        "Set REMOTE_USER and REMOTE_HOST to copy the package to the CardputerZero over SSH, or copy it manually.",
+        "Install the .deb on the device (for example with sudo apt install ./POSEIDON-Zero_*_arm64.deb) and launch it from the launcher.",
+        "Use the desktop SDL simulator build first if you only want to preview the UI."
+      ],
       "status": "link-out",
-      "tags": [
-        "cyd",
-        "weather",
-        "third-party",
-        "draft",
-        "not-wired"
-      ]
-    },
-    {
-      "id": "cyd-wifi-scanner-docbigs",
-      "name": "CYD WiFi Scanner (DocBigs Lab)",
-      "shortDescription": "DRAFT / not wired. Touch-driven 2.4 GHz WLAN scanner for ESP32-2432S028R with list, detail, RSSI compare, and channel views.",
-      "category": "wireless",
-      "boardLabel": "ESP32-2432S028R (CYD 2.8\u2033)",
-      "chipFamily": "ESP32",
-      "chipNote": "Classic CYD \u00b7 ILI9341 / ST7789 variants",
-      "mcuFamily": "esp32",
-      "installMethod": "link-out",
-      "manifestUrl": null,
-      "upstreamUrl": "https://docbigs-lab.github.io/CYD-Wifi-Scanner/",
-      "repoUrl": "https://github.com/DocBigs-Lab/CYD-Wifi-Scanner",
-      "license": "MIT (upstream)",
-      "authorizedUseNote": "Third-party draft entry. Not reviewed or wired into Evil0ctopus Install. Authorized networks / environments only.",
-      "status": "link-out",
-      "tags": [
-        "cyd",
-        "wifi",
-        "scanner",
-        "third-party",
-        "draft",
-        "not-wired"
-      ]
-    },
-    {
-      "id": "cyd-braino-gume",
-      "name": "Braino! / Gume",
-      "shortDescription": "DRAFT / not wired. Open-source educational game console firmware for CYD boards \u2014 ~40 learning games, browser flasher, no telemetry.",
-      "category": "cyd",
-      "boardLabel": "CYD family (2.8\u2033 / 3.2\u2033 / 4\u2033)",
-      "chipFamily": "ESP32",
-      "chipNote": "ESP32 + ESP32-S3 CYD variants (board picked in upstream installer)",
-      "mcuFamily": "esp32",
-      "installMethod": "link-out",
-      "manifestUrl": null,
-      "upstreamUrl": "https://iamankushpandit.github.io/Gume/",
-      "repoUrl": "https://github.com/iamankushpandit/Gume",
-      "license": "GPL-3.0 (upstream)",
-      "authorizedUseNote": "Third-party draft entry. Not reviewed or wired into Evil0ctopus Install. Flash only hardware you own via the upstream page.",
-      "status": "link-out",
-      "tags": [
-        "cyd",
-        "education",
-        "games",
-        "third-party",
-        "draft",
-        "not-wired",
-        "braino",
-        "gume"
-      ]
-    },
-    {
-      "id": "cyd-diagnostic-henryscat",
-      "name": "CYD Diagnostic Tool",
-      "shortDescription": "DRAFT / not wired. Hardware diagnostic & configuration utility for Cheap Yellow Display boards \u2014 identify variants, test display/touch/SD, export a hardware report.",
-      "category": "cyd",
-      "boardLabel": "ESP32-2432S028 family",
-      "chipFamily": "ESP32",
-      "chipNote": "Classic CYD family \u00b7 runtime ILI9341 / ST7789 switching",
-      "mcuFamily": "esp32",
-      "installMethod": "link-out",
-      "manifestUrl": null,
-      "upstreamUrl": "https://henryscat.github.io/ESP32-2432S028-CYD-Diagnostic-Tool/",
-      "repoUrl": "https://github.com/HenrysCat/ESP32-2432S028-CYD-Diagnostic-Tool",
-      "license": "MIT (upstream)",
-      "authorizedUseNote": "Third-party draft entry. Not reviewed or wired into Evil0ctopus Install. Useful for identifying unknown CYD clones you own.",
-      "status": "link-out",
-      "tags": [
-        "cyd",
-        "diagnostic",
-        "hardware",
-        "third-party",
-        "draft",
-        "not-wired"
-      ]
+      "tags": ["evil0ctopus", "cardputer-zero", "linux", "arm64", "own-project"]
     }
   ]
 }
