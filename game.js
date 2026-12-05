@@ -658,6 +658,7 @@
     var foe = world.foes.find(function (f) { return !f.dead && f.x === nx && f.y === ny; });
     if (foe) { startBattle(foe, false); return; }
     hero.x = nx; hero.y = ny;
+    renderGameStatus();
     var node = world.nodes.find(function (n) { return !n.gone && n.x === nx && n.y === ny; });
     if (node) gatherNode(node); else SFX.step();
     if (nx === world.portal.x && ny === world.portal.y) { openMenu("travel"); return; }
@@ -697,6 +698,7 @@
     if (mode === "world" && s.hp < maxHp() && t - lastRegen > 4000) {
       lastRegen = t;
       s.hp++;
+      save();
       renderHud();
     }
   }
@@ -807,9 +809,14 @@
       render();
       setTimeout(function () { endBattle("fled"); }, 700);
     } else {
-      log("Failed to flee!", "bad");
+      var hit = Math.max(1, enemy.def.atk - def());
+      s.hp = Math.max(1, s.hp - hit);
+      battle.busy = false;
+      log("Failed to flee! Took " + hit + ".", "bad");
+      addFx("-" + hit, "#f87171", 370, 130, "screen");
+      SFX.hurt();
+      save();
       render();
-      setTimeout(enemyTurn, 500);
     }
   }
 
@@ -822,11 +829,9 @@
     log("You drink a " + r.name + ".", "good");
     SFX.craft();
     if (enemy) {
-      battle.busy = true;
       battle.sub = null;
       battle.cmd = 0;
       addFx("+" + r.heal, "#34d399", 370, 130, "screen");
-      setTimeout(enemyTurn, 600);
     } else worldFx("+" + r.heal, "#34d399", hero.x, hero.y);
     save();
     render();
@@ -891,6 +896,7 @@
   function travel(id) {
     var z = ZONES.find(function (q) { return q.id === id; });
     if (!z || !canEnter(z) || enemy) return;
+    $("ff").focus({ preventScroll: true });
     menuOpen = false;
     enterZone(id);
     render();
@@ -1071,13 +1077,17 @@
   var TAB_FN = { shop: tabShop, items: tabItems, forge: tabForge, status: tabStatus, quests: tabQuests, travel: tabTravel, rebirth: tabRebirth, options: tabOptions };
 
   function renderMenu() {
-    $("menu").hidden = !menuOpen;
+    var menu = $("menu");
+    var restoreTabFocus = menu.contains(document.activeElement);
+    menu.hidden = !menuOpen;
     if (!menuOpen) return;
     var nav = $("menu-nav");
     nav.textContent = "";
+    var selectedTab;
     TABS.filter(function (t) { return t[0] !== "shop" || zone().town; }).forEach(function (t) {
       var b = button(t[1], "ff-tab", function () { menuTab = t[0]; render(); });
       b.setAttribute("aria-pressed", String(menuTab === t[0]));
+      if (menuTab === t[0]) selectedTab = b;
       nav.appendChild(b);
     });
     nav.appendChild(button("Close", "ff-tab ff-close", closeMenu));
@@ -1086,10 +1096,12 @@
     if (menuTab === "shop" && !zone().town) menuTab = "items";
     body.appendChild(el("h2", "", TABS.filter(function (t) { return t[0] === menuTab; })[0][1]));
     TAB_FN[menuTab](body);
+    if (restoreTabFocus && selectedTab) selectedTab.focus({ preventScroll: true });
   }
 
   function renderHud() {
     bar("hp", s.hp, maxHp());
+    $("hp-fill").parentNode.setAttribute("aria-label", "Health: " + Math.max(0, Math.ceil(s.hp)) + " of " + maxHp());
     bar("xp", s.xp, xpNeeded());
     $("st-level").textContent = s.level;
     $("st-gold").textContent = s.gold;
@@ -1109,6 +1121,7 @@
 
   function renderBattleMenu() {
     var host = $("battle-menu");
+    if (host.contains(document.activeElement)) $("ff").focus({ preventScroll: true });
     host.hidden = !battle;
     host.textContent = "";
     if (!battle) return;
@@ -1117,8 +1130,61 @@
     opts.forEach(function (o, i) {
       var b = button((i === battle.cmd ? "▶ " : "") + o.label, "ff-opt", o.fn, o.disabled || battle.busy || battle.over);
       b.addEventListener("mouseenter", function () { battle.cmd = i; });
+      b.addEventListener("focus", function () {
+        if (!battle) return;
+        battle.cmd = i;
+        Array.prototype.forEach.call(host.children, function (option, index) {
+          option.textContent = (index === battle.cmd ? "▶ " : "") + opts[index].label;
+        });
+      });
       host.appendChild(b);
     });
+  }
+
+  function renderGameStatus() {
+    var worldStatus = $("world-status");
+    var battleStatus = $("battle-status");
+    if (mode === "battle" && enemy) {
+      if (worldStatus.textContent) worldStatus.textContent = "";
+      var battleText = enemy.def.name + (enemy.boss ? ", boss. " : ". ") +
+        "Enemy health: " + Math.max(0, Math.ceil(enemy.hp)) + " of " + enemy.def.hp + ". " +
+        "Your health: " + Math.max(0, Math.ceil(s.hp)) + " of " + maxHp() + ".";
+      if (battleStatus.textContent !== battleText) battleStatus.textContent = battleText;
+      return;
+    }
+    if (battleStatus.textContent) battleStatus.textContent = "";
+    if (!world) { if (worldStatus.textContent) worldStatus.textContent = ""; return; }
+    var directions = [
+      ["north", 0, -1], ["east", 1, 0], ["south", 0, 1], ["west", -1, 0]
+    ].map(function (d) {
+      var x = hero.x + d[1], y = hero.y + d[2];
+      return d[0] + " " + (x < 0 || y < 0 || x >= world.mw || y >= world.mh || world.map[y][x] === 1 ? "wall" : "clear");
+    });
+    var nodes = world.nodes.filter(function (n) { return !n.gone; }).map(function (n) {
+      return ITEMS[n.item][1] + " at column " + (n.x + 1) + ", row " + (n.y + 1);
+    });
+    var foes = world.foes.filter(function (f) { return !f.dead; }).map(function (f) {
+      return f.def.name + " at column " + (f.x + 1) + ", row " + (f.y + 1);
+    });
+    var people = (world.npcs || []).map(function (n) {
+      return NPCS[n.id].name + " at column " + (n.x + 1) + ", row " + (n.y + 1);
+    });
+    var chests = (world.chests || []).filter(function (c) { return !chestOpen(c); }).map(function (c) {
+      return "chest at column " + (c.x + 1) + ", row " + (c.y + 1);
+    });
+    var text = zone().name + ". You are at column " + (hero.x + 1) + ", row " + (hero.y + 1) + ". " +
+      "Adjacent tiles: " + directions.join(", ") + ". ";
+    text += "Gather nodes: " + (nodes.length ? nodes.join("; ") : "none") + ". ";
+    text += "Foes: " + (foes.length ? foes.join("; ") : "none") + ". ";
+    if (people.length) text += "People: " + people.join("; ") + ". ";
+    if (chests.length) text += "Chests: " + chests.join("; ") + ". ";
+    if (world.boss) {
+      text += world.boss.dead ? "The boss is defeated. " :
+        "Boss " + zone().boss.name + " at column " + (world.boss.x + 1) + ", row " + (world.boss.y + 1) + ". ";
+    }
+    if (world.portal) text += "Portal at column " + (world.portal.x + 1) + ", row " + (world.portal.y + 1) + ". ";
+    text += "Swim with the arrow keys or WASD.";
+    if (worldStatus.textContent !== text) worldStatus.textContent = text;
   }
 
   function render() {
@@ -1130,6 +1196,7 @@
     renderMenu();
     renderDialog();
     $("ff").classList.toggle("in-battle", mode === "battle");
+    renderGameStatus();
   }
 
   /* ---------- drawing ---------- */
@@ -1373,7 +1440,12 @@
   var ff = $("ff");
   ff.addEventListener("keydown", onKeyDown);
   ff.addEventListener("keyup", onKeyUp);
-  ff.addEventListener("blur", function () { keys = {}; });
+  function clearInput() { keys = {}; taps = {}; }
+  ff.addEventListener("focusout", function (e) {
+    if (!ff.contains(e.relatedTarget)) clearInput();
+  });
+  ff.addEventListener("blur", clearInput);
+  window.addEventListener("blur", clearInput);
   ff.addEventListener("pointerdown", function (e) { if (e.target === canvas) ff.focus({ preventScroll: true }); });
   $("dialog").addEventListener("click", advanceDialog);
   $("btn-menu").addEventListener("click", function () { if (menuOpen) closeMenu(); else openMenu(); });
