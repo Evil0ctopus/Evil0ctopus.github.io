@@ -42,84 +42,42 @@
       <div class="section-inner">
         <p class="eyebrow">Browser game / no accounts, no backend</p>
         <h1 id="game-heading">Tidal Forge</h1>
-        <p class="game-lede">Dive, gather, craft, and level up your octopus. Progress saves in this browser only, and the tide pools keep working while you are away.</p>
+        <p class="game-lede">Swim the seabed, gather glowing finds, fight what lurks there, and forge better gear. Progress saves in this browser only, and the tide pools keep working while you are away.</p>
 
-        <div class="game-grid">
-          <div class="game-col">
-            <section class="game-panel" aria-labelledby="hero-h">
-              <h2 id="hero-h">Octopus</h2>
-              <div class="fx" id="hero-fx" aria-hidden="true"></div>
+        <div class="ff-window" id="ff" tabindex="0" role="application" aria-label="Tidal Forge game window">
+          <canvas id="screen" width="960" height="576" aria-hidden="true"></canvas>
+
+          <div class="ff-hud">
+            <div class="ff-box ff-stat">
+              <span class="ff-name">Octopus <b>Lv <span id="st-level"></span></b></span>
               <div class="bar" role="img" aria-label="Health"><span id="hp-fill"></span><b id="hp-text"></b></div>
               <div class="bar bar-xp" role="img" aria-label="Experience"><span id="xp-fill"></span><b id="xp-text"></b></div>
-              <dl class="stats">
-                <div><dt>Level</dt><dd id="st-level"></dd></div>
-                <div><dt>Attack</dt><dd id="st-atk"></dd></div>
-                <div><dt>Defense</dt><dd id="st-def"></dd></div>
-                <div><dt>Pearls</dt><dd id="st-gold"></dd></div>
-                <div><dt>Tide shards</dt><dd id="st-shards"></dd></div>
-              </dl>
-              <ul class="equipped" id="equipped"></ul>
-            </section>
-
-            <section class="game-panel" aria-labelledby="inv-h">
-              <h2 id="inv-h">Inventory</h2>
-              <ul class="inventory" id="inventory"></ul>
-            </section>
+              <span class="ff-pearls">⚫ <span id="st-gold"></span> pearls</span>
+            </div>
+            <div class="ff-hud-right">
+              <span class="ff-box ff-zone" id="zone-name"></span>
+              <button class="ff-box ff-menu-btn" id="btn-menu" type="button">Menu (M)</button>
+            </div>
           </div>
 
-          <div class="game-col">
-            <section class="game-panel" aria-labelledby="dive-h">
-              <h2 id="dive-h">Dive</h2>
-              <div class="fx" id="dive-fx" aria-hidden="true"></div>
-              <div class="zone-tabs" id="zones" role="group" aria-label="Zone"></div>
-              <div class="btn-row">
-                <button class="btn btn-primary" id="btn-gather" type="button">Gather</button>
-                <button class="btn btn-secondary" id="btn-fight" type="button">Hunt</button>
-                <button class="btn btn-secondary" id="btn-boss" type="button">Boss</button>
-              </div>
-              <div class="enemy" id="enemy" hidden>
-                <div class="enemy-stage"><span class="enemy-icon" id="enemy-icon" aria-hidden="true"></span><div class="fx" id="enemy-fx" aria-hidden="true"></div></div>
-                <p><strong id="enemy-name"></strong></p>
-                <div class="bar bar-enemy" role="img" aria-label="Enemy health"><span id="enemy-fill"></span><b id="enemy-text"></b></div>
-                <div class="btn-row">
-                  <button class="btn btn-primary" id="btn-attack" type="button">Attack</button>
-                  <button class="btn btn-secondary" id="btn-flee" type="button">Flee</button>
-                </div>
-              </div>
-            </section>
-
-            <section class="game-panel" aria-labelledby="log-h">
-              <h2 id="log-h">Log</h2>
-              <ol class="log" id="log" aria-live="polite"></ol>
-            </section>
+          <div class="ff-bottom">
+            <div class="ff-box ff-msg" id="log" aria-live="polite"></div>
+            <div class="ff-box ff-cmd" id="battle-menu" hidden></div>
           </div>
 
-          <div class="game-col">
-            <section class="game-panel" aria-labelledby="craft-h">
-              <h2 id="craft-h">Forge</h2>
-              <ul class="recipes" id="recipes"></ul>
-            </section>
-
-            <section class="game-panel" aria-labelledby="rebirth-h">
-              <h2 id="rebirth-h">Rebirth</h2>
-              <p class="note" id="rebirth-info"></p>
-              <div class="btn-row"><button class="btn btn-primary" id="btn-rebirth" type="button">Rebirth</button></div>
-            </section>
-
-            <section class="game-panel" aria-labelledby="ach-h">
-              <h2 id="ach-h">Achievements</h2>
-              <ul class="achievements" id="achievements"></ul>
-            </section>
-
-            <section class="game-panel">
-              <h2>Save</h2>
-              <div class="btn-row">
-                <button class="btn btn-secondary" id="btn-mute" type="button" aria-pressed="true">Sound</button>
-                <button class="btn btn-secondary" id="btn-reset" type="button">Reset progress</button>
-              </div>
-            </section>
+          <div class="ff-menu" id="menu" hidden>
+            <nav class="ff-box ff-nav" id="menu-nav" aria-label="Game menu"></nav>
+            <div class="ff-box ff-body" id="menu-body"></div>
           </div>
         </div>
+
+        <div class="dpad" aria-label="Touch controls">
+          <button type="button" data-dir="up" aria-label="Swim up">▲</button>
+          <button type="button" data-dir="left" aria-label="Swim left">◀</button>
+          <button type="button" data-dir="down" aria-label="Swim down">▼</button>
+          <button type="button" data-dir="right" aria-label="Swim right">▶</button>
+        </div>
+        <p class="note">Click the window, then swim with the arrow keys or WASD. Walk onto glowing finds to gather, touch foes to fight, step on the 🌀 portal to travel. M or Esc opens the menu.</p>
       </div>
     </section>
   </main>
