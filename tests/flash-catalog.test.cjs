@@ -117,8 +117,8 @@ test("ready installers require the preserved pre-flash checklist", async () => {
   }
 });
 
-test("third-party entries still link out without a local installer", async () => {
-  const app = await boot({ hash: "#cyd-aura" });
+test("link-out entries do not expose a local installer", async () => {
+  const app = await boot({ hash: "#poseidon_zero" });
   assert.equal(app.getElement("esp-install-host").hidden, true);
   assert.equal(app.getElement("btn-link-out").hidden, false);
 });

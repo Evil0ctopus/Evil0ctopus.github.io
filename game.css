@@ -1,0 +1,45 @@
+.game-lede { color: var(--text-muted); max-width: 40rem; margin: 0.25rem 0 1.5rem; }
+.game-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; align-items: start; }
+.game-col { display: grid; gap: 1rem; }
+.game-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; box-shadow: var(--shadow); }
+.game-panel h2 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+
+.bar { position: relative; height: 1.4rem; background: var(--bg-alt); border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; margin-bottom: 0.5rem; }
+.bar span { position: absolute; inset: 0 auto 0 0; width: 100%; background: #34d399; transition: width 0.2s; }
+.bar-xp span { background: var(--accent-dim); }
+.bar-enemy span { background: #f87171; }
+.bar b { position: relative; display: block; text-align: center; font: 600 0.8rem/1.4rem var(--mono); text-shadow: 0 1px 2px #000; }
+
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; margin: 0.75rem 0; }
+.stats div { background: var(--bg-alt); border-radius: var(--radius-sm); padding: 0.4rem 0.6rem; }
+.stats dt { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.stats dd { margin: 0; font: 600 1.05rem var(--mono); }
+
+.equipped, .inventory, .recipes, .log { list-style: none; margin: 0; padding: 0; }
+.equipped li { color: var(--text-muted); font-size: 0.9rem; }
+.equipped strong { color: var(--text); }
+.inventory { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.4rem; }
+.inventory li { background: var(--bg-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.35rem 0.6rem; display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.9rem; }
+.inventory .empty { grid-column: 1 / -1; color: var(--text-muted); }
+
+.zone-tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+.zone-tabs button { background: var(--bg-alt); color: var(--text); border: 1px solid var(--border-strong); border-radius: 999px; padding: 0.3rem 0.8rem; cursor: pointer; font: inherit; font-size: 0.85rem; }
+.zone-tabs button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.zone-tabs button:disabled { opacity: 0.45; cursor: not-allowed; }
+.zone-tabs button:focus-visible, .game-panel .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.enemy { border-top: 1px solid var(--border); margin-top: 0.75rem; padding-top: 0.75rem; }
+
+.recipes li { border-bottom: 1px solid var(--border); padding: 0.6rem 0; display: grid; gap: 0.3rem; }
+.recipes li:last-child { border-bottom: 0; }
+.recipes .r-name { font-weight: 600; }
+.recipes .r-desc, .recipes .r-cost { color: var(--text-muted); font-size: 0.85rem; }
+.recipes .r-cost .short { color: #f87171; }
+.recipes .btn { justify-self: start; padding: 0.3rem 0.8rem; }
+
+.log { max-height: 15rem; overflow-y: auto; display: flex; flex-direction: column-reverse; font-size: 0.88rem; }
+.log li { padding: 0.15rem 0; color: var(--text-muted); }
+.log li.good { color: var(--success-muted); }
+.log li.bad { color: #f87171; }
+.log li.info { color: var(--accent); }

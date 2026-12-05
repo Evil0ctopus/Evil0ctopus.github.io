@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tidal Forge — an ocean-themed idle crafting RPG that runs entirely in your browser. By Evil0ctopus.">
+  <title>Game · Tidal Forge · Evil0ctopus</title>
+  <link rel="icon" href="assets/favicon.jpg" type="image/jpeg">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+  <div class="site-bg" aria-hidden="true">
+    <div class="site-bg-fallback"></div>
+    <canvas class="site-bg-canvas" width="1" height="1"></canvas>
+    <div class="site-bg-vignette"></div>
+  </div>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="logo" href="index.html">
+        <img class="logo-mark" src="assets/brand-mark.jpg" width="40" height="40" alt="" role="presentation">
+        <span class="logo-text">Evil0ctopus</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="about.html">About</a>
+        <a href="education.html">Education</a>
+        <a href="skills.html">Skills</a>
+        <a href="projects.html">Projects</a>
+        <a href="flash.html">Flash</a>
+        <a href="tools.html">Tools</a>
+        <a href="game.html" aria-current="page">Game</a>
+        <a href="suggestions.html">Suggestions</a>
+        <a href="contact.html">Contact</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="section" aria-labelledby="game-heading">
+      <div class="section-inner">
+        <p class="eyebrow">Browser game / no accounts, no backend</p>
+        <h1 id="game-heading">Tidal Forge</h1>
+        <p class="game-lede">Dive, gather, craft, and level up your octopus. Progress saves in this browser only.</p>
+
+        <div class="game-grid">
+          <div class="game-col">
+            <section class="game-panel" aria-labelledby="hero-h">
+              <h2 id="hero-h">Octopus</h2>
+              <div class="bar" role="img" aria-label="Health"><span id="hp-fill"></span><b id="hp-text"></b></div>
+              <div class="bar bar-xp" role="img" aria-label="Experience"><span id="xp-fill"></span><b id="xp-text"></b></div>
+              <dl class="stats">
+                <div><dt>Level</dt><dd id="st-level"></dd></div>
+                <div><dt>Attack</dt><dd id="st-atk"></dd></div>
+                <div><dt>Defense</dt><dd id="st-def"></dd></div>
+                <div><dt>Pearls</dt><dd id="st-gold"></dd></div>
+              </dl>
+              <ul class="equipped" id="equipped"></ul>
+            </section>
+
+            <section class="game-panel" aria-labelledby="inv-h">
+              <h2 id="inv-h">Inventory</h2>
+              <ul class="inventory" id="inventory"></ul>
+            </section>
+          </div>
+
+          <div class="game-col">
+            <section class="game-panel" aria-labelledby="dive-h">
+              <h2 id="dive-h">Dive</h2>
+              <div class="zone-tabs" id="zones" role="group" aria-label="Zone"></div>
+              <div class="btn-row">
+                <button class="btn btn-primary" id="btn-gather" type="button">Gather</button>
+                <button class="btn btn-secondary" id="btn-fight" type="button">Hunt</button>
+              </div>
+              <div class="enemy" id="enemy" hidden>
+                <p><strong id="enemy-name"></strong></p>
+                <div class="bar bar-enemy" role="img" aria-label="Enemy health"><span id="enemy-fill"></span><b id="enemy-text"></b></div>
+                <div class="btn-row">
+                  <button class="btn btn-primary" id="btn-attack" type="button">Attack</button>
+                  <button class="btn btn-secondary" id="btn-flee" type="button">Flee</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="game-panel" aria-labelledby="log-h">
+              <h2 id="log-h">Log</h2>
+              <ol class="log" id="log" aria-live="polite"></ol>
+            </section>
+          </div>
+
+          <div class="game-col">
+            <section class="game-panel" aria-labelledby="craft-h">
+              <h2 id="craft-h">Forge</h2>
+              <ul class="recipes" id="recipes"></ul>
+            </section>
+
+            <section class="game-panel">
+              <h2>Save</h2>
+              <div class="btn-row">
+                <button class="btn btn-secondary" id="btn-reset" type="button">Reset progress</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p class="draft-note">Evil0ctopus · built in public</p>
+      <p class="footer-support"><a href="https://paypal.me/Evil0ctopus" rel="noopener noreferrer">Support this work on PayPal</a></p>
+      <p class="copyright">© Evil0ctopus</p>
+    </div>
+  </footer>
+
+  <script src="game.js"></script>
+  <script src="bg-ocean.js" defer></script>
+</body>
+</html>
