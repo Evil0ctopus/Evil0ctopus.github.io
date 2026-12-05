@@ -43,3 +43,26 @@
 .log li.good { color: var(--success-muted); }
 .log li.bad { color: #f87171; }
 .log li.info { color: var(--accent); }
+
+.note { color: var(--text-muted); font-size: 0.88rem; margin: 0 0 0.5rem; }
+.fx { position: relative; height: 0; overflow: visible; pointer-events: none; z-index: 2; }
+.float { position: absolute; top: -0.5rem; font: 700 1rem var(--mono); text-shadow: 0 1px 3px #000; animation: float-up 0.9s ease-out forwards; }
+.float.good { color: #34d399; }
+.float.dmg { color: #fde68a; }
+.float.hurt { color: #f87171; }
+@keyframes float-up { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-2.2rem); } }
+
+.enemy-stage { position: relative; text-align: center; }
+.enemy-icon { display: inline-block; font-size: 3.5rem; line-height: 1.2; animation: bob 2.4s ease-in-out infinite; }
+.enemy-icon.shake { animation: shake 0.3s; }
+@keyframes bob { 50% { transform: translateY(-6px); } }
+@keyframes shake { 20% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 80% { transform: translateX(-4px); } }
+
+.achievements { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; }
+.achievements li { display: grid; opacity: 0.55; font-size: 0.9rem; }
+.achievements li.done { opacity: 1; }
+.achievements small { color: var(--text-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .enemy-icon, .enemy-icon.shake, .float { animation: none; }
+}
