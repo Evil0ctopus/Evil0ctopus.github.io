@@ -461,6 +461,7 @@
   function curChapter() { return CHAPTERS[s.story.ch] || null; }
 
   function startDialog(speaker, lines, done) {
+    menuOpen = false;
     dialog = { speaker: speaker, lines: lines, i: 0, done: done || null };
     keys = {}; taps = {};
     render();
@@ -468,12 +469,15 @@
   function advanceDialog() {
     if (!dialog) return;
     dialog.i++;
+    var finished = false;
     if (dialog.i >= dialog.lines.length) {
       var d = dialog.done;
       dialog = null;
+      finished = true;
       if (d) d();
     }
     render();
+    if (finished && !dialog) $("ff").focus({ preventScroll: true });
   }
 
   function goalMet(ch) {
@@ -563,6 +567,7 @@
     log("Treasure! " + g + " pearls, " + n + " " + itemName(item) + extra + ".", "good");
     worldFx("🎁 +" + g, "#fde68a", c.x, c.y);
     SFX.win();
+    checkAchievements();
     save();
     render();
   }
@@ -581,6 +586,7 @@
     s.gold += n * SELL[k];
     log("Sold " + n + " " + itemName(k) + " for " + n * SELL[k] + " pearls.", "good");
     SFX.gather();
+    checkAchievements();
     save();
     render();
   }
@@ -669,7 +675,7 @@
       lastMove = t;
       if (dx && dy) { if (Math.random() < 0.5) dy = 0; else dx = 0; }
       tryMove(dx, dy);
-      if (mode !== "world" || menuOpen) return;
+      if (mode !== "world" || menuOpen || dialog) return;
     }
     world.nodes.forEach(function (n) { if (n.gone && t > n.gone) placeNode(world, n); });
     if (world.boss && world.boss.dead && t > world.boss.dead) world.boss.dead = 0;
@@ -1094,9 +1100,11 @@
   function renderDialog() {
     var d = $("dialog");
     d.hidden = !dialog;
+    $("btn-menu").disabled = !!dialog;
     if (!dialog) return;
     $("dialog-speaker").textContent = dialog.speaker;
     $("dialog-text").textContent = dialog.lines[dialog.i];
+    $("dialog-announcer").textContent = (dialog.speaker ? dialog.speaker + ": " : "") + dialog.lines[dialog.i];
   }
 
   function renderBattleMenu() {
