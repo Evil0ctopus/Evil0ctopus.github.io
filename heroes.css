@@ -49,3 +49,5 @@
 .hr-arena { display: flex; justify-content: space-around; align-items: end; }
 .hr-arena canvas { width: 128px; height: 128px; }
 .hr-cmds { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.hr-icon { width: 32px; height: 32px; float: left; margin-right: 0.4rem; }
+.hr-card canvas, .hr-portrait canvas, .hr-arena canvas { background: #1b2660; }

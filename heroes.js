@@ -56,69 +56,32 @@
   ];
 
   var MONSTERS = [
-    { n: "Slime", lv: 1, hp: 22, atk: 4, def: 0, sprite: "blob", col: "#4ade80", drops: { herb: 1, crystal: 0.2 } },
-    { n: "Goblin", lv: 3, hp: 40, atk: 7, def: 2, sprite: "goblin", col: "#84cc16", drops: { hide: 1, ore: 0.5 } },
-    { n: "Dire Wolf", lv: 5, hp: 62, atk: 11, def: 3, sprite: "wolf", col: "#94a3b8", drops: { hide: 2, meat: 1 } },
-    { n: "Skeleton", lv: 8, hp: 90, atk: 15, def: 6, sprite: "skull", col: "#e5e7eb", drops: { bone: 2, crystal: 0.5 } },
-    { n: "Reef Drake", lv: 12, hp: 160, atk: 24, def: 9, sprite: "wolf", col: "#f97316", drops: { bone: 3, crystal: 1, hide: 2 } }
+    { n: "Slime", lv: 1, hp: 22, atk: 4, def: 0, tile: 108, drops: { herb: 1, crystal: 0.2 } },
+    { n: "Cave Bat", lv: 3, hp: 40, atk: 7, def: 2, tile: 120, drops: { hide: 1, ore: 0.5 } },
+    { n: "Dire Wolf", lv: 5, hp: 62, atk: 11, def: 3, tile: 124, drops: { hide: 2, meat: 1 } },
+    { n: "Ghost", lv: 8, hp: 90, atk: 15, def: 6, tile: 121, drops: { bone: 2, crystal: 0.5 } },
+    { n: "Red Imp", lv: 12, hp: 160, atk: 24, def: 9, tile: 110, drops: { bone: 3, crystal: 1, hide: 2 } }
   ];
 
-  // ---------- pixel art ----------
-  // Monsters are 12x12 maps: . = empty, # = body, o = eye, d = shade.
-  var MAPS = {
-    blob: ["............", "............", "....####....", "...######...", "..########..", "..#o####o#..", ".##########.", ".##########.", ".#dd####dd#.", ".##########.", "..########..", "............"],
-    goblin: ["............", "#..######..#", "##.######.##", ".#########..", "..#o####o#..", "..########..", "...#dddd#...", "....####....", "..########..", "..#.####.#..", "....#..#....", "...##..##..."],
-    wolf: ["............", "..#......#..", "..##....##..", "..########..", ".##o####o##.", ".##########.", "..###dd###..", "..########..", "..########..", "..#.#..#.#..", "..#.#..#.#..", "............"],
-    skull: ["............", "...######...", "..########..", ".##########.", ".#oo####oo#.", ".##########.", "..###dd###..", "...######...", "...#.##.#...", "...#.##.#...", "............", "............"]
-  };
+  // ---------- pixel art (Kenney Tiny Dungeon, CC0; 12 tiles per row, 16px each) ----------
+  var SHEET = new Image();
+  var HERO_TILE = { knight: 96, wizard: 84, assassin: 88, ranger: 112, cleric: 99 };
+  var GEAR_TILE = { sword: 104, staff: 129, dagger: 103, bow: 131, mace: 117, shield: 101, hat: 84, hood: 100, helm: 97, robe: 99, leathervest: 66, mail: 102, boots: 73, greaves: 102, ring: 101, ringpow: 101, bigsword: 106, arcstaff: 130, fang: 105 };
 
-  function drawMap(ctx, map, col, size) {
-    var px = size / 12;
-    for (var y = 0; y < 12; y++) {
-      for (var x = 0; x < 12; x++) {
-        var c = map[y][x];
-        if (c === ".") continue;
-        ctx.fillStyle = c === "#" ? col : c === "o" ? "#000" : "rgba(0,0,0,0.35)";
-        ctx.fillRect(x * px, y * px, px, px);
-      }
-    }
-  }
-
-  // Heroes are drawn on a 32x32 grid (scaled up by CSS/pixelated rendering).
-  function drawHero(canvas, id, size) {
-    var cl = CLASSES[id];
+  function drawTile(canvas, idx, size) {
+    canvas.width = canvas.height = 16;
     var c = canvas.getContext("2d");
-    canvas.width = canvas.height = 32;
-    c.clearRect(0, 0, 32, 32);
-    function r(x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
-    r(10, 29, 12, 2, "rgba(0,0,0,0.3)");
-    r(12, 22, 3, 7, "#374151"); r(17, 22, 3, 7, "#374151"); // legs
-    r(11, 28, 4, 2, "#111827"); r(17, 28, 4, 2, "#111827"); // boots
-    r(10, 12, 12, 11, cl.colors.main); // torso
-    r(10, 12, 12, 2, cl.colors.trim); r(10, 20, 12, 2, cl.colors.trim); // trim/belt
-    r(7, 13, 3, 8, cl.colors.main); r(22, 13, 3, 8, cl.colors.main); // arms
-    r(7, 20, 3, 2, cl.colors.skin); r(22, 20, 3, 2, cl.colors.skin); // hands
-    r(11, 3, 10, 9, cl.colors.skin); // head
-    r(11, 3, 10, 3, cl.colors.hair);
-    r(13, 7, 2, 2, "#000"); r(17, 7, 2, 2, "#000"); // eyes
-    if (id === "wizard") { r(9, 2, 14, 2, cl.colors.main); r(12, -1, 8, 4, cl.colors.main); r(12, 2, 8, 1, cl.colors.trim); }
-    if (id === "knight") { r(10, 2, 12, 5, cl.colors.main); r(10, 6, 12, 1, "#000"); r(13, 7, 6, 1, cl.colors.skin); }
-    if (id === "assassin") { r(10, 2, 12, 5, cl.colors.main); r(12, 7, 8, 2, cl.colors.skin); r(13, 7, 2, 2, "#000"); r(17, 7, 2, 2, "#000"); r(10, 9, 12, 3, cl.colors.main); }
-    if (id === "ranger") { r(10, 2, 12, 3, cl.colors.main); r(21, 2, 3, 2, "#dc2626"); }
-    if (id === "cleric") { r(10, 2, 12, 2, cl.colors.trim); r(15, 14, 2, 6, cl.colors.trim); r(13, 16, 6, 2, cl.colors.trim); }
-    if (cl.prop === "sword") { r(25, 6, 2, 15, "#e2e8f0"); r(23, 20, 6, 2, "#a16207"); r(4, 14, 5, 7, "#78350f"); r(5, 15, 3, 5, cl.colors.trim); }
-    if (cl.prop === "staff") { r(26, 3, 2, 26, "#78350f"); r(24, 1, 6, 4, "#f472b6"); }
-    if (cl.prop === "dagger") { r(26, 14, 2, 8, "#e2e8f0"); r(5, 14, 2, 8, "#e2e8f0"); }
-    if (cl.prop === "bow") { r(4, 6, 2, 18, "#92400e"); r(6, 5, 2, 2, "#92400e"); r(6, 23, 2, 2, "#92400e"); r(7, 7, 1, 16, "#f1f5f9"); }
-    if (cl.prop === "mace") { r(26, 10, 2, 12, "#78350f"); r(24, 6, 6, 5, "#fbbf24"); }
-    canvas.style.width = canvas.style.height = size ? size + "px" : "";
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, 16, 16);
+    c.drawImage(SHEET, (idx % 12) * 16, Math.floor(idx / 12) * 16, 16, 16, 0, 0, 16, 16);
+    canvas.style.width = canvas.style.height = size + "px";
   }
-
-  function drawMonster(canvas, m) {
-    canvas.width = canvas.height = 12;
-    var c = canvas.getContext("2d");
-    c.clearRect(0, 0, 12, 12);
-    drawMap(c, MAPS[m.sprite], m.col, 12);
+  function drawHero(canvas, id, size) { drawTile(canvas, HERO_TILE[id], size); }
+  function drawMonster(canvas, m) { drawTile(canvas, m.tile, 128); }
+  function gearIcon(type) {
+    var cv = el("canvas", { class: "hr-icon", "aria-hidden": "true" });
+    drawTile(cv, GEAR_TILE[type], 32);
+    return cv;
   }
 
   // ---------- state ----------
@@ -350,7 +313,7 @@
   function statText(o) { return Object.keys(o).map(function (k) { return "+" + o[k] + " " + k.toUpperCase(); }).join(" "); }
   function gearBtn(item, onclick, prefix) {
     return el("button", { type: "button", class: "hr-item r-" + RARITY[item.r], onclick: onclick, "aria-label": (prefix || "") + gearLabel(item) + " " + statText(gearStats(item)) },
-      [gearLabel(item), el("small", { text: statText(gearStats(item)) })]);
+      [gearIcon(item.t), gearLabel(item), el("small", { text: statText(gearStats(item)) })]);
   }
 
   // ---------- views ----------
@@ -441,7 +404,7 @@
       var cost = Object.keys(rc.cost).map(function (k) { return rc.cost[k] + " " + MATS[k]; }).join(", ");
       var can = lv >= rc.lv && Object.keys(rc.cost).every(function (k) { return (S.mats[k] || 0) >= rc.cost[k]; });
       g.appendChild(el("div", { class: "hr-box" }, [
-        el("h3", { text: gear.n }), el("p", { class: "muted", text: gear.slot + " · " + statText(gear.s) }),
+        gearIcon(rc.id), el("h3", { text: gear.n }), el("p", { class: "muted", text: gear.slot + " · " + statText(gear.s) }),
         el("p", { class: "muted", text: "Needs crafting Lv " + rc.lv + ": " + cost }),
         el("button", { type: "button", disabled: !can, onclick: function () { craft(rc); save(); render(); } }, ["Craft"])
       ]));
@@ -484,6 +447,7 @@
     app.appendChild(log);
   }
 
-  S = load();
-  render();
+  SHEET.onload = function () { S = load(); render(); };
+  SHEET.onerror = function () { app.textContent = "Could not load game art."; };
+  SHEET.src = "assets/heroes/tilemap_packed.png";
 })();
