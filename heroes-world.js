@@ -19,7 +19,11 @@
     { id: "lich_king", name: "Lich King", sprite: "boss_lich_king", lv: 54, biome: "dungeon", dx: -58, dy: 28 },
     { id: "elder_dragon", name: "Elder Dragon", sprite: "boss_elder_dragon", lv: 66, biome: "castle", dx: 70, dy: -35 },
     { id: "mech_titan", name: "Mech Titan", sprite: "boss_mech_titan", lv: 80, biome: "cyber_city", dx: -85, dy: -35 },
-    { id: "overmind", name: "The Overmind", sprite: "boss_overmind", lv: 94, biome: "space_colony", dx: 88, dy: 50 }
+    { id: "overmind", name: "The Overmind", sprite: "boss_overmind", lv: 94, biome: "space_colony", dx: 88, dy: 50 },
+    { id: "orc_warlord", name: "Orc Warlord", sprite: "orc_warlord", lv: 24, biome: "desert", dx: 40, dy: -3 },
+    { id: "bone_dragon", name: "Bone Dragon", sprite: "dragon_bone", lv: 40, biome: "ruins", dx: -40, dy: -30 },
+    { id: "amethyst_wyrm", name: "Amethyst Wyrm", sprite: "dragon_amethyst", lv: 72, biome: "castle", dx: 45, dy: 38 },
+    { id: "shadow_dragon", name: "Umbral Dragon", sprite: "dragon_shadow", lv: 88, biome: "research_lab", dx: -70, dy: 48 }
   ];
   var MON = {
     village: [["slime", "Slime"], ["goblin_grunt", "Goblin Grunt"], ["goblin_archer", "Goblin Archer"]],

@@ -43,7 +43,7 @@
     fang: { n: "Fang Blade", slot: "weapon", s: { atk: 6, spd: 3 } }
   };
 
-  var MATS = { wheat: "Wheat", herb: "Herb", wood: "Wood", ore: "Iron Ore", hide: "Hide", meat: "Meat", bone: "Bone", crystal: "Crystal" };
+  var MATS = { wheat: "Wheat", herb: "Herb", wood: "Wood", ore: "Iron Ore", hide: "Hide", meat: "Meat", bone: "Bone", crystal: "Crystal", essence: "Essence" };
 
   // craft: gear id, needed crafting level, mats
   var RECIPES = [
@@ -56,10 +56,16 @@
     { id: "ringpow", lv: 6, cost: { ore: 3, crystal: 3 } },
     { id: "fang", lv: 7, cost: { bone: 6, ore: 3 } },
     { id: "bigsword", lv: 8, cost: { ore: 10, wood: 4 } },
-    { id: "arcstaff", lv: 8, cost: { wood: 6, crystal: 6 } }
+    { id: "arcstaff", lv: 8, cost: { wood: 6, crystal: 6 } },
+    { id: "bigsword", lv: 15, cost: { ore: 8, essence: 3 }, minR: 2, tag: "Essence-forged" },
+    { id: "arcstaff", lv: 15, cost: { crystal: 6, essence: 3 }, minR: 2, tag: "Essence-forged" },
+    { id: "mail", lv: 20, cost: { ore: 8, hide: 4, essence: 4 }, minR: 2, tag: "Essence-forged" },
+    { id: "ringpow", lv: 25, cost: { crystal: 4, essence: 5 }, minR: 3, tag: "Essence-forged" },
+    { id: "helm", lv: 30, cost: { ore: 10, essence: 6 }, minR: 3, tag: "Essence-forged" },
+    { id: "greaves", lv: 40, cost: { ore: 12, hide: 6, essence: 8 }, minR: 3, tag: "Essence-forged" }
   ];
 
-  // Ten bosses roam the world map (positions live in heroes-world.js). Each drops two unique legendary items.
+  // Fourteen bosses roam the world map (positions live in heroes-world.js). Each drops two unique legendary items.
   var UNIQ = [
     ["slime_king", "u_slime_blade", "Gelatin Blade", "weapon", { atk: 6, hp: 6 }],
     ["slime_king", "u_slime_crown", "Slime Crown", "head", { def: 3, hp: 10, mp: 5 }],
@@ -80,7 +86,15 @@
     ["mech_titan", "u_titan_spear", "Titan Spear", "weapon", { atk: 22, def: 3 }],
     ["mech_titan", "u_titan_shield", "Titan Bulwark", "offhand", { def: 14, hp: 25 }],
     ["overmind", "u_overmind_orb", "Overmind Orb", "weapon", { mag: 24, mp: 30 }],
-    ["overmind", "u_overmind_ring", "Overmind Ring", "ring", { atk: 7, mag: 7, hp: 30 }]
+    ["overmind", "u_overmind_ring", "Overmind Ring", "ring", { atk: 7, mag: 7, hp: 30 }],
+    ["orc_warlord", "u_warlord_axe", "Warlord's Axe", "weapon", { atk: 13, def: 2 }],
+    ["orc_warlord", "u_warlord_helm", "Warlord's Helm", "head", { def: 6, atk: 2, hp: 14 }],
+    ["bone_dragon", "u_bone_bow", "Bonewing Bow", "weapon", { atk: 17, spd: 4 }],
+    ["bone_dragon", "u_bone_greaves", "Bonewing Greaves", "legs", { def: 8, spd: 3, hp: 16 }],
+    ["amethyst_wyrm", "u_amethyst_staff", "Amethyst Staff", "weapon", { mag: 21, mp: 24 }],
+    ["amethyst_wyrm", "u_amethyst_ring", "Amethyst Signet", "ring", { mag: 9, atk: 4, hp: 26 }],
+    ["shadow_dragon", "u_umbral_blade", "Umbral Fang", "weapon", { atk: 25, spd: 6 }],
+    ["shadow_dragon", "u_umbral_mail", "Umbral Mail", "chest", { def: 16, spd: 4, hp: 40 }]
   ];
   var BOSS_DROPS = {};
   UNIQ.forEach(function (u) { GEAR[u[1]] = { n: u[2], slot: u[3], s: u[4], u: 1 }; (BOSS_DROPS[u[0]] = BOSS_DROPS[u[0]] || []).push(u[1]); });
@@ -227,7 +241,7 @@
   function gearStats(item) {
     var out = {};
     var g = GEAR[item.t];
-    Object.keys(g.s).forEach(function (k) { out[k] = Math.round(g.s[k] * (g.u ? 1.4 : RMULT[item.r]) * (1 + 0.06 * ((item.il || 1) - 1)) * (1 + 0.12 * (item.up || 0))); });
+    Object.keys(g.s).forEach(function (k) { out[k] = Math.round(g.s[k] * (g.u ? 1.4 : RMULT[item.r]) * (1 + 0.06 * ((item.il || 1) - 1)) * (1 + 0.12 * (item.up || 0)) * (1 + 0.1 * (item.en || 0))); });
     return out;
   }
   var TALENTS = [
@@ -240,6 +254,14 @@
   function talRank(id, s) { return ((s || S).tal && (s || S).tal[id]) || 0; }
   function talSpent() { var n = 0; TALENTS.forEach(function (t) { n += talRank(t.id); }); return n; }
   function talPoints() { return Math.max(0, Math.floor(charLevel(S) / 2) - talSpent()); }
+  function setsWorn(s) {
+    var res = [];
+    Object.keys(BOSS_DROPS).forEach(function (b) {
+      var ids = BOSS_DROPS[b];
+      if (ids.length > 1 && ids.every(function (id) { return SLOTS.some(function (sl) { return s.eq[sl] && s.eq[sl].t === id; }); })) res.push(b);
+    });
+    return res;
+  }
   function stats(s) {
     var cl = CLASSES[s.cls];
     var lv = charLevel(s) - 1;
@@ -250,6 +272,7 @@
       var gs = gearStats(s.eq[slot]);
       Object.keys(gs).forEach(function (k) { out[k] = (out[k] || 0) + gs[k]; });
     });
+    setsWorn(s).forEach(function (b) { Object.keys(out).forEach(function (k) { if (k !== "hp" && k !== "mp") out[k] = Math.round(out[k] * 1.08); else out[k] = Math.round(out[k] * 1.05); }); });
     if (s === S) { var ps = petStats(); Object.keys(ps).forEach(function (k) { out[k] = (out[k] || 0) + ps[k]; }); }
     TALENTS.forEach(function (t) { var r = talRank(t.id, s); if (r) t.k.forEach(function (k) { out[k] = Math.round((out[k] || 0) * (1 + t.m * r)); }); });
     return out;
@@ -315,20 +338,64 @@
     var lv = S.skills.crafting.lv;
     var roll = Math.random() * 100 + lv * 0.9 + 2 * bLv("forge");
     var r = roll > 145 ? 4 : roll > 125 ? 3 : roll > 100 ? 2 : roll > 70 ? 1 : 0;
-    var item = { t: rc.id, r: r, il: craftIl(), id: S.uid++ };
+    var item = { t: rc.id, r: Math.max(r, rc.minR || 0), il: craftIl(), id: S.uid++ }; r = item.r;
     if (!addItem(item)) return;
     say("Crafted " + gearLabel(item) + " (+" + gainXp("crafting", 10 + rc.lv * 4 + lv * 2) + " crafting xp).");
     if (r >= 3 && world) say("★ A masterwork! " + gearLabel(item));
   }
 
   // ---------- gold, pets, quests, sound ----------
+  var music = true, musTimer = null, musMood = "village", musStep = 0;
+  try { music = localStorage.getItem("heroes-music") !== "0"; } catch (e) { /* storage blocked */ }
+  var MOODS = {
+    village: { root: 220, sc: [0, 2, 4, 7, 9, 12], gap: 1700, w: "triangle" },
+    forest: { root: 196, sc: [0, 2, 4, 7, 9, 11], gap: 2000, w: "sine" },
+    desert: { root: 174.6, sc: [0, 1, 4, 5, 7, 8, 11], gap: 1900, w: "triangle" },
+    swamp: { root: 130.8, sc: [0, 3, 5, 6, 7, 10], gap: 2300, w: "sine" },
+    snow: { root: 261.6, sc: [0, 2, 7, 9, 14], gap: 2400, w: "sine" },
+    ruins: { root: 146.8, sc: [0, 3, 5, 7, 10], gap: 2100, w: "triangle" },
+    dungeon: { root: 110, sc: [0, 1, 5, 7, 8], gap: 2200, w: "sawtooth" },
+    castle: { root: 164.8, sc: [0, 3, 7, 8, 12], gap: 1800, w: "triangle" },
+    battle: { root: 146.8, sc: [0, 3, 5, 7, 10, 12], gap: 420, w: "square" }
+  };
+  function musTick() {
+    if (!music || muted || !actx || actx.state !== "running") return;
+    var m = MOODS[musMood] || MOODS.village, at = actx.currentTime, battleOn = musMood === "battle";
+    function note(f, dur, vol, type) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      o.connect(g); g.connect(actx.destination); o.start(at); o.stop(at + dur + 0.05);
+    }
+    var deg = m.sc[rnd(0, m.sc.length - 1)];
+    note(m.root * Math.pow(2, deg / 12), battleOn ? 0.35 : 1.8, battleOn ? 0.018 : 0.03, m.w);
+    if (!battleOn && musStep % 4 === 0) note(m.root / 2, 4, 0.035, "sine");
+    if (battleOn && musStep % 2 === 0) note(m.root / 2, 0.3, 0.03, "triangle");
+    musStep++;
+  }
+  function zoneMood() {
+    if (S && S.dg) return "dungeon";
+    var b = world && world.zone ? world.zone().biome : "village";
+    return MOODS[b] ? b : "dungeon";
+  }
+  function setMood(k) {
+    if (!MOODS[k] || k === musMood) return;
+    musMood = k; clearInterval(musTimer); musTimer = setInterval(musTick, MOODS[k].gap);
+  }
+  function startMusic() {
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); } catch (e) { return; }
+    if (!musTimer) musTimer = setInterval(musTick, MOODS[musMood].gap);
+  }
+  ["pointerdown", "keydown"].forEach(function (ev) { window.addEventListener(ev, startMusic, { once: false, passive: true }); });
   var PRICES = { wheat: 2, herb: 3, wood: 3, ore: 5, hide: 6, meat: 5, bone: 6, crystal: 15 };
   var PETS = [
     { id: "slime", n: "Pet Slime", cost: 80, sprite: "slime", s: { hp: 10 } },
     { id: "wolf", n: "Wolf Pup", cost: 250, sprite: "wolf", s: { atk: 2, spd: 1 } },
     { id: "hound", n: "Shadow Pup", cost: 450, sprite: "shadow_hound", s: { atk: 3, def: 1 } },
     { id: "drake", n: "Drake Hatchling", cost: 700, sprite: "drake", s: { atk: 3, mag: 3 } },
-    { id: "wraith", n: "Tame Wraith", cost: 1400, sprite: "shadow_wraith", s: { mag: 5, hp: 15 } }
+    { id: "wraith", n: "Tame Wraith", cost: 1400, sprite: "shadow_wraith", s: { mag: 5, hp: 15 } },
+    { id: "squire", n: "Skeleton Squire", cost: 900, sprite: "skeleton", s: { def: 3, atk: 2 } },
+    { id: "frostling", n: "Frost Dragonling", cost: 2600, sprite: "dragon_frost", s: { mag: 6, def: 3, hp: 20 } },
+    { id: "gilded", n: "Gilded Dragonling", cost: 5000, sprite: "dragon_gold", s: { atk: 7, mag: 7, hp: 30 } }
   ];
   var QUEST_POOL = [
     { skill: "fighting", need: 3, text: "Win 3 fights", gold: 30 },
@@ -411,11 +478,12 @@
   }
   function mit(raw, def) { return Math.max(1, Math.round(raw * 100 / (100 + 2 * def))); }
   function startBattle(spec) {
+    setMood("battle");
     battle = { foe: makeFoe(spec), guard: false, over: false, seed: rnd(1, 99999), dg: !!spec.dg };
     battle.log = [spec.boss ? "The " + spec.name + " blocks your path!" : "A " + spec.name + " attacks!"];
     render();
   }
-  function endBattle(res) { var dgb = battle && battle.dg; battle = null; save(); if (dgb) return dgResult(res); if (world) world.battleResult(res); tab = "world"; render(); }
+  function endBattle(res) { var dgb = battle && battle.dg; battle = null; setMood(zoneMood()); save(); if (dgb) return dgResult(res); if (world) world.battleResult(res); tab = "world"; render(); }
   var ABIL2 = {
     knight: [{ n: "Whirlwind", lv: 12, c: 10, st: "atk", m: 1.8 }, { n: "Iron Wall", lv: 30, c: 14, heal: 0.25, guard: true }, { n: "Titan's Fury", lv: 60, c: 24, st: "atk", m: 3.4, stun: true }],
     wizard: [{ n: "Frost Nova", lv: 12, c: 10, st: "mag", m: 2, stun: true }, { n: "Arcane Surge", lv: 30, c: 16, st: "mag", m: 3 }, { n: "Meteor", lv: 60, c: 30, st: "mag", m: 5.2 }],
@@ -471,7 +539,7 @@
       g.appendChild(el("p", { class: "muted", text: "Reward: " + q.gold + " gold" + (q.item ? " and a rare+ item" : "") + "." }));
       if (!st.on) g.appendChild(el("button", { type: "button", onclick: function () { st.on = 1; st.have = 0; say("Accepted: " + q.text + " (" + n.name + ")."); save(); render(); } }, ["Accept"]));
       else {
-        g.appendChild(bar("xp", st.have, q.need, st.have + "/" + q.need));
+        g.appendChild(bar("xp", st.have, q.need, "Progress"));
         if (st.have >= q.need) g.appendChild(el("button", { type: "button", onclick: function () { npcTurnIn(n, q, st); } }, ["Turn in"]));
       }
     }
@@ -499,7 +567,7 @@
       if (d.room % 2 === 1 && d.room < d.rooms - 1) { var g2 = Math.round((20 + 10 * L) * rnd(80, 130) / 100); S.gold += g2; say("Treasure room: +" + g2 + " gold."); if (Math.random() < 0.5) { var it = dropGear(L, 1); if (addItem(it)) say("Treasure: " + gearLabel(it) + "!"); } }
       d.room++;
       if (d.room >= d.rooms) {
-        S.gold += Math.round((60 + 25 * L)); gainXp("fighting", 40 + 14 * L); say("★ " + d.name + " cleared!");
+        S.gold += Math.round((60 + 25 * L)); gainXp("fighting", 40 + 14 * L); addMat("essence", 2 + Math.floor(L / 20)); say("★ " + d.name + " cleared!");
         if (S.world) S.world.dep["d" + d.id] = Date.now();
         S.dg = null; sfx("win"); tab = "world"; save(); return render();
       }
@@ -597,7 +665,9 @@
       var chance = f.drops[k], n = Math.floor(chance) + (Math.random() < chance % 1 ? 1 : 0);
       if (n) { addMat(k, n); out.push("Loot: " + n + " " + MATS[k] + "."); }
     });
+    if (f.arche === "elite" && Math.random() < 0.2) { addMat("essence", 1); out.push("Loot: 1 Essence."); }
     if (f.boss) {
+      var es = battle.dg ? 2 : rnd(3, 5); addMat("essence", es); out.push("Loot: " + es + " Essence.");
       S.bosses = S.bosses || {};
       var kills = S.bosses[f.bossId] || 0, uq = BOSS_DROPS[f.bossId] || [], item;
       if (battle.dg && S.dg) { var duq = BOSS_DROPS[S.dg.boss] || []; item = duq.length && Math.random() < 0.3 ? { t: duq[rnd(0, duq.length - 1)], r: 4, il: L, id: S.uid++ } : dropGear(L, 3); }
@@ -609,7 +679,7 @@
       if (world && !battle.dg) { world.toast("★ " + f.name + " defeated! " + gearLabel(item)); world.burst("magic", 24); }
     } else if (Math.random() < (f.arche === "elite" ? 0.35 : 0.1) * (1 + 0.02 * talRank("fortune"))) {
       var it = dropGear(L, f.arche === "elite" ? 1 : 0);
-      if (addItem(it, out)) out.push("Drop: " + gearLabel(it) + "!");
+      if (addItem(it, out)) out.push("Drop: " + gearLabel(it) + (betterThanWorn(it) ? " ▲ better than your " + GEAR[it.t].slot : "") + "!");
     }
     S.kills++; npcTrack("kill", null, 1); if (f.arche === "elite") npcTrack("elite", null, 1); S.dex = S.dex || {}; S.dex[f.sprite] = S.dex[f.sprite] || { n: f.name, k: 0, lv: 0 }; S.dex[f.sprite].k++; S.dex[f.sprite].lv = Math.max(S.dex[f.sprite].lv, L);
     out.forEach(say);
@@ -722,12 +792,26 @@
     S.gold -= c.gold; S.mats.ore -= c.ore; item.up = (item.up || 0) + 1;
     say("The blacksmith upgrades your gear to " + gearLabel(item) + "."); sfx("buy"); clampVitals(); save(); render();
   }
+  function enchCost(item) { var n = (item.en || 0) + 1; return { essence: 2 * n, crystal: 3 * n, gold: Math.round(150 * n * (1 + (item.il || 1) / 10)) }; }
+  function enchantItem(item) {
+    var c = enchCost(item);
+    if (!inTown() || (item.en || 0) >= 3 || S.gold < c.gold || (S.mats.essence || 0) < c.essence || (S.mats.crystal || 0) < c.crystal) return;
+    S.gold -= c.gold; S.mats.essence -= c.essence; S.mats.crystal -= c.crystal; item.en = (item.en || 0) + 1;
+    say("The library enchants your gear: " + gearLabel(item) + "."); sfx("win"); clampVitals(); save(); render();
+  }
+  function enchantBtn(item) {
+    var c = enchCost(item), maxed = (item.en || 0) >= 3;
+    return el("button", { type: "button", disabled: maxed || !inTown() || S.gold < c.gold || (S.mats.essence || 0) < c.essence || (S.mats.crystal || 0) < c.crystal, onclick: function () { enchantItem(item); } },
+      [maxed ? "Max enchant" : "Enchant ✦ (" + c.gold + "g + " + c.essence + " essence + " + c.crystal + " crystal)"]);
+  }
   function upgradeBtn(item) {
     var c = upgradeCost(item), maxed = (item.up || 0) >= MAX_UP;
     return el("button", { type: "button", disabled: maxed || !inTown() || S.gold < c.gold || (S.mats.ore || 0) < c.ore, onclick: function () { upgradeItem(item); } },
       [maxed ? "Max upgrade" : "Upgrade (" + c.gold + "g + " + c.ore + " ore)"]);
   }
   var bagSel = null, bagSort = "newest", bagFilter = "all";
+  function gearPower(it) { var g = gearStats(it), t = 0; Object.keys(g).forEach(function (k) { t += g[k] * (k === "hp" || k === "mp" ? 0.25 : 1); }); return t; }
+  function betterThanWorn(it) { var cur = S.eq[GEAR[it.t].slot]; return !cur || gearPower(it) > gearPower(cur) * 1.02; }
   function compareText(item) {
     var cur = S.eq[GEAR[item.t].slot], a = gearStats(item), b = cur ? gearStats(cur) : {}, keys = {};
     Object.keys(a).concat(Object.keys(b)).forEach(function (k) { keys[k] = 1; });
@@ -772,7 +856,7 @@
         el("div", { class: "hr-cmds" }, [
           el("button", { type: "button", onclick: function () { equip(sel); } }, ["Equip"]),
           el("button", { type: "button", onclick: function () { sel.lock = !sel.lock; save(); render(); } }, [sel.lock ? "Unlock" : "Lock"]),
-          upgradeBtn(sel),
+          upgradeBtn(sel), enchantBtn(sel),
           el("button", { type: "button", disabled: sel.lock || !inTown(), title: inTown() ? "" : "Only in town", onclick: function () { sellItem(sel); } }, ["Sell (" + gearValue(sel) + "g)" + (inTown() ? "" : " – town only")])
         ])
       ]));
@@ -780,7 +864,7 @@
     return wrap;
   }
   function tierName(il) { for (var i = 0; i < TIERS.length; i++) if (il >= TIERS[i][0]) return TIERS[i][1] + " "; return ""; }
-  function gearLabel(item) { var il = item.il || 1; return RARITY[item.r][0].toUpperCase() + RARITY[item.r].slice(1) + " " + (GEAR[item.t].u ? "" : tierName(il)) + GEAR[item.t].n + (item.up ? " +" + item.up : "") + " [iL " + il + "]"; }
+  function gearLabel(item) { var il = item.il || 1; return RARITY[item.r][0].toUpperCase() + RARITY[item.r].slice(1) + " " + (GEAR[item.t].u ? "" : tierName(il)) + GEAR[item.t].n + (item.up ? " +" + item.up : "") + (item.en ? " ✦" + item.en : "") + " [iL " + il + "]"; }
   function statText(o) { return Object.keys(o).map(function (k) { return "+" + o[k] + " " + k.toUpperCase(); }).join(" "); }
   function gearBtn(item, onclick, prefix) {
     return el("button", { type: "button", class: "hr-item r-" + RARITY[item.r], onclick: onclick, "aria-label": (prefix || "") + gearLabel(item) + " " + statText(gearStats(item)) },
@@ -854,6 +938,7 @@
 
     var right = el("div", { class: "hr-box" }, [
       el("h2", { text: "Equipment" }), slots,
+      el("p", { class: "muted", text: "Boss sets (wear both pieces: +8% stats): " + (setsWorn(S).length ? "active – " + setsWorn(S).map(function (b) { return b.replace(/_/g, " "); }).join(", ") : "none active") + ". Enchant (✦) gear at the library with essence from elites and bosses." }),
       el("h3", { text: "Backpack (" + S.bag.length + "/" + cap() + ") – click an item for options", style: "margin-top:.75rem" }), bagView(),
       el("h3", { text: "Materials", style: "margin-top:.75rem" }), mats
     ]);
@@ -973,7 +1058,7 @@
       var rcost = recipeCost(rc), cost = Object.keys(rcost).map(function (k) { return rcost[k] + " " + MATS[k]; }).join(", ");
       var can = lv >= rc.lv && Object.keys(rcost).every(function (k) { return (S.mats[k] || 0) >= rcost[k]; });
       g.appendChild(el("div", { class: "hr-box" }, [
-        gearIcon(rc.id), el("h3", { text: gear.n }), el("p", { class: "muted", text: gear.slot + " · " + statText(gearStats({ t: rc.id, r: 0, il: craftIl() })) + " (iL " + craftIl() + ")" }),
+        gearIcon(rc.id), el("h3", { text: gear.n + (rc.tag ? " (" + rc.tag + ")" : "") }), el("p", { class: "muted", text: gear.slot + " · " + statText(gearStats({ t: rc.id, r: rc.minR || 0, il: craftIl() })) + " (iL " + craftIl() + ")" }),
         el("p", { class: "muted", text: "Needs crafting Lv " + rc.lv + ": " + cost }),
         el("button", { type: "button", disabled: !can, onclick: function () { craft(rc); save(); render(); } }, ["Craft"])
       ]));
@@ -1020,6 +1105,7 @@
     });
     top.appendChild(tabs);
     var tools = el("div", { class: "hr-tabs hr-tools" });
+    tools.appendChild(el("button", { type: "button", onclick: function () { music = !music; try { localStorage.setItem("heroes-music", music ? "1" : "0"); } catch (e) { /* ignore */ } render(); } }, [music ? "Music: on" : "Music: off"]));
     tools.appendChild(el("button", { type: "button", onclick: function () { muted = !muted; try { localStorage.setItem("heroes-mute", muted ? "1" : "0"); } catch (e) { /* ignore */ } render(); } }, [muted ? "Sound: off" : "Sound: on"]));
     tools.appendChild(el("button", { type: "button", onclick: function () { prompt("Copy this save code and keep it somewhere safe:", btoa(JSON.stringify(S))); } }, ["Export"]));
     tools.appendChild(el("button", { type: "button", onclick: function () {
@@ -1050,6 +1136,7 @@
   GEAR_IMG.forEach(function (g) { assets.push(PACK + "gear/" + g + ".png"); });
   var pending = assets.length;
   function ready() { if (--pending === 0) { S = load(); startWorld(); render(); } }
+  setInterval(function () { if (S && !battle) setMood(zoneMood()); }, 1500);
   function startWorld() {
     world = HeroesWorld.create({
       pack: PACK, save: function () { return S; }, cls: function () { return S ? S.cls : "knight"; },
