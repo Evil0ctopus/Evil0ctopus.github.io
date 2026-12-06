@@ -1,1 +1,3 @@
-Art: "Tiny Dungeon" by Kenney (www.kenney.nl), CC0 1.0 Universal. No attribution required; credited here as a courtesy. See License.txt.
+Art by Kenney (www.kenney.nl), CC0 1.0 Universal. No attribution required; credited as a courtesy.
+- Tiny Dungeon: tilemap_packed.png (monsters, misc icons). License.txt
+- Roguelike Characters: roguelikeChar_transparent.png (layered heroes and gear). License-RoguelikeCharacters.txt
