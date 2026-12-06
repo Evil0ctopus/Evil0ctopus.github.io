@@ -448,7 +448,10 @@
   function gearAtk() { return (gear("weapon") ? gear("weapon").atk + UP_STEP.weapon * upLv("weapon") : 0) + (gear("charm") ? (gear("charm").atk || 0) : 0); }
   function gearDef() { return (gear("armor") ? gear("armor").def + UP_STEP.armor * upLv("armor") : 0) + (gear("charm") ? (gear("charm").def || 0) : 0); }
   function gearHp() { return gear("charm") ? (gear("charm").hp || 0) + UP_STEP.charm * upLv("charm") : 0; }
-  function power(r) { return (r.atk || 0) + (r.def || 0) + (r.hp || 0) / 5; }
+  function power(r, slot) {
+    return (r.atk || 0) + (r.def || 0) + (r.hp || 0) / 5 +
+      (slot ? UP_STEP[slot] * upLv(slot) / (slot === "charm" ? 5 : 1) : 0);
+  }
   function atk() { return Math.floor((4 + s.level * 2 + gearAtk()) * bonus()); }
   function def() { return Math.floor(s.level / 2) + gearDef(); }
   function members() { return ["hero"].concat(s.party); }
@@ -1285,7 +1288,7 @@
   function canCraft(r) {
     if (r.kind !== "consumable") {
       var cur = gear(r.kind);
-      if (cur && power(r) <= power(cur)) return false;
+      if (cur && power(r) <= power(cur, r.kind)) return false;
     }
     return Object.keys(r.cost).every(function (k) { return (s.inv[k] || 0) >= r.cost[k]; });
   }
