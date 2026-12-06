@@ -216,7 +216,8 @@
     } catch (e) { /* fall through */ }
     return null;
   }
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked */ } }
+  var lastSave = 0;
+  function save() { lastSave = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked */ } }
 
   function charLevel(s) {
     var total = 0;
@@ -407,15 +408,15 @@
   function playerAct(kind) {
     var st = stats(S), cl = CLASSES[S.cls], f = battle.foe, b = battle;
     var out = [], hpBefore = f.hp;
-    b.guard = false; b.popHero = 0; b.popFoe = 0;
+    b.guard = false; b.popHero = 0; b.popFoe = 0; b.popHeal = 0; b.crit = false; b.abil = null; b.fxn = (b.fxn || 0) + 1; var hp0 = S.hp;
     if (kind === "attack") {
       var crit = Math.random() < 0.08 + st.spd / (st.spd + 60);
       var dmg = foeHit(Math.round((st.atk + st.mag * 0.3) * rnd(90, 110) / 100 * (crit ? 1.8 : 1)));
-      f.hp -= dmg; out.push((crit ? "Critical! " : "") + "You hit for " + dmg + ".");
+      b.crit = crit; f.hp -= dmg; out.push((crit ? "Critical! " : "") + "You hit for " + dmg + ".");
     } else if (kind === "ability") {
       if (S.mp < cl.ability.cost) return;
       S.mp -= cl.ability.cost;
-      var a = S.cls, d;
+      var a = S.cls, d; b.abil = a;
       if (a === "knight") { d = foeHit(Math.round(st.atk * 1.3)); f.hp -= d; f.stun = true; out.push("Shield Bash! " + d + " damage, foe stunned."); }
       else if (a === "wizard") { d = foeHit(Math.round(st.mag * 2.3)); f.hp -= d; out.push("Fireball! " + d + " damage."); }
       else if (a === "assassin") { d = foeHit(Math.round(st.atk * 2.6)); f.hp -= d; out.push("Backstab! Critical for " + d + "."); }
@@ -430,7 +431,8 @@
       if (Math.random() < 0.4 + st.spd / (st.spd + 40) * 0.5) { say("You escaped."); return endBattle("flee"); }
       out.push("Couldn't escape!");
     }
-    b.popFoe = Math.max(0, hpBefore - f.hp);
+    b.popFoe = Math.max(0, hpBefore - f.hp); b.popHeal = Math.max(0, S.hp - hp0);
+    if (b.abil && b.popFoe) b.crit = true;
     if (b.popFoe) sfx("hit");
     var now = Date.now();
     if (kind === "attack" || kind === "ability") { fx.hero = { state: "attack", t: now }; fx.foe = { state: "hurt", t: now + 300 }; }
@@ -483,7 +485,7 @@
       var it = dropGear(L, f.arche === "elite" ? 1 : 0);
       if (addItem(it, out)) out.push("Drop: " + gearLabel(it) + "!");
     }
-    S.kills++;
+    S.kills++; S.dex = S.dex || {}; S.dex[f.sprite] = S.dex[f.sprite] || { n: f.name, k: 0, lv: 0 }; S.dex[f.sprite].k++; S.dex[f.sprite].lv = Math.max(S.dex[f.sprite].lv, L);
     out.forEach(say);
     endBattle("win");
   }
@@ -801,6 +803,11 @@
     S.quests.list.forEach(function (q) {
       g.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: q.text }), bar("xp", Math.min(q.have, q.need), q.need, q.done ? "Done (+" + q.gold + "g)" : q.have + "/" + q.need + " (+" + q.gold + "g)")]));
     });
+    var dex = S.dex || {}, keys = Object.keys(dex);
+    var bx = el("div", { class: "hr-box hr-wide" }, [el("h3", { text: "Bestiary (" + keys.length + " species)" })]);
+    if (!keys.length) bx.appendChild(el("p", { class: "muted", text: "Defeat monsters to fill the bestiary." }));
+    keys.sort(function (a, b) { return dex[b].k - dex[a].k; }).forEach(function (k) { bx.appendChild(el("p", { style: "margin:.1rem 0", text: dex[k].n + " — " + dex[k].k + " defeated (best Lv " + dex[k].lv + ")" })); });
+    g.appendChild(bx);
     return g;
   }
 
@@ -835,7 +842,9 @@
     var log = el("div", { "aria-live": "polite" }, b.log.map(function (l) { return el("p", { text: l, style: "margin:.1rem 0" }); }));
     return el("div", { class: "hr-box hr-battle" }, [
       el("h2", { text: "Battle: " + f.def.name + " (Lv " + f.def.lv + ")" }),
-      el("div", { class: "hr-arena" + (b.popHero ? " hr-shake" : ""), style: "background-image:url(" + backdrop(f.def.biome || "forest", b.seed) + ")" }, [el("div", { class: "hr-side" }, [pop(b.popHero, "hurt"), pc, bar("hp", S.hp, st.hp, "You"), bar("mp", S.mp, st.mp, "MP")]), el("div", { class: "hr-side" }, [pop(b.popFoe, "dmg"), mc, bar("hp", f.hp, f.max, f.def.name)])]),
+      el("div", { class: "hr-arena" + (b.popHero ? " hr-shake" : b.crit ? " hr-shake2" : ""), style: "background-image:url(" + backdrop(f.def.biome || "forest", b.seed) + ")" }, [
+        el("div", { class: "hr-side" + (b.popFoe || b.abil ? " hr-lunge-l" : "") + (b.popHero ? " hr-hit-l" : "") }, [pop(b.popHero, "hurt"), b.popHeal ? el("span", { class: "hr-pop heal", text: "+" + b.popHeal }) : null, pc, bar("hp", S.hp, st.hp, "You"), bar("mp", S.mp, st.mp, "MP")]),
+        el("div", { class: "hr-side" + (b.popHero ? " hr-lunge-r" : "") + (b.popFoe ? " hr-hit-r" : "") }, [el("span", { class: "hr-pop dmg" + (b.crit ? " crit" : ""), text: b.popFoe ? "-" + b.popFoe + (b.crit ? "!" : "") : "" }), b.popFoe ? el("span", { class: "hr-fx fx-" + (b.abil || "slash") }) : null, mc, bar("hp", f.hp, f.max, f.def.name)])]),
       log, cmds
     ]);
   }
@@ -851,7 +860,7 @@
       tabs.appendChild(el("button", { type: "button", "aria-pressed": String(tab === t[0]), onclick: function () { tab = t[0]; shopSec = null; render(); } }, [t[1]]));
     });
     top.appendChild(tabs);
-    var tools = el("div", { class: "hr-tabs" });
+    var tools = el("div", { class: "hr-tabs hr-tools" });
     tools.appendChild(el("button", { type: "button", onclick: function () { muted = !muted; try { localStorage.setItem("heroes-mute", muted ? "1" : "0"); } catch (e) { /* ignore */ } render(); } }, [muted ? "Sound: off" : "Sound: on"]));
     tools.appendChild(el("button", { type: "button", onclick: function () { prompt("Copy this save code and keep it somewhere safe:", btoa(JSON.stringify(S))); } }, ["Export"]));
     tools.appendChild(el("button", { type: "button", onclick: function () {
@@ -866,9 +875,9 @@
     top.appendChild(tools);
     top.appendChild(el("button", { type: "button", onclick: function () { if (confirm("Delete this hero and start over?")) { localStorage.removeItem(SAVE_KEY); S = null; logLines = []; render(); } } }, ["New hero"]));
     app.appendChild(top);
-    if (!S.tutDone) app.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: "Welcome, hero!" }), el("p", { class: "muted", text: "Walk with arrow keys or WASD (or tap the map). Press E to chop, mine, harvest, open chests and enter shops. Touch roaming monsters to fight, rest at campfires, and build on your Homestead east of town. Bosses guard the far corners and drop unique legendary gear." }),
-      el("button", { type: "button", onclick: function () { S.tutDone = 1; save(); render(); } }, ["Got it"])]));
     app.appendChild(tab === "sheet" ? viewSheet() : tab === "craft" ? viewCraft() : tab === "quests" ? viewQuests() : tab === "shop" ? viewShop() : tab === "lot" ? viewLot() : viewWorld());
+    if (!S.tutDone) app.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: "Welcome, hero!" }), el("p", { class: "muted", text: "Walk with arrow keys or WASD (on phones use the joystick, or tap the map). Press E to chop, mine, harvest, open chests and enter shops. Touch roaming monsters to fight, rest at campfires, and build on your Homestead east of town. Bosses guard the far corners and drop unique legendary gear." }),
+      el("button", { type: "button", onclick: function () { S.tutDone = 1; save(); render(); } }, ["Got it"])]));
     logEl = el("div", { class: "hr-box hr-log", role: "log", "aria-live": "polite" });
     app.appendChild(logEl); refreshLog();
   }
@@ -885,7 +894,7 @@
   function startWorld() {
     world = HeroesWorld.create({
       pack: PACK, save: function () { return S; }, cls: function () { return S ? S.cls : "knight"; },
-      hud: function () { var st = stats(S); return { hp: S.hp, hpMax: st.hp, mp: S.mp, mpMax: st.mp, lv: charLevel(S), gold: S.gold }; },
+      hud: function () { var st = stats(S); return { hp: S.hp, hpMax: st.hp, mp: S.mp, mpMax: st.mp, lv: charLevel(S), gold: S.gold, saved: lastSave, quests: ((S.quests && S.quests.list) || []).filter(function (q) { return !q.done; }).map(function (q) { return { t: q.text.length > 18 ? q.text.slice(0, 17) + "…" : q.text, have: q.have, need: q.need }; }) }; },
       lotInfo: lotInfo, onLot: onLot, onEat: function () { eat(); save(); refreshLog(); },
       onFight: startBattle,
       onBuilding: function (id) {

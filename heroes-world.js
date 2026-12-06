@@ -196,15 +196,21 @@
   function create(opts) {
     var G = generate(), PACK = opts.pack, IM = {}, S = null, now = Date.now();
     var canvas = document.createElement("canvas");
-    canvas.width = VW * TS; canvas.height = VH * TS; canvas.className = "hw-canvas"; canvas.tabIndex = 0;
+    if (window.innerWidth < 600) { VW = 12; VH = 14; }
+    canvas.width = VW * TS; canvas.height = VH * TS; canvas.style.maxWidth = "min(100%, " + Math.round(78 * VW / VH) + "vh)"; canvas.className = "hw-canvas"; canvas.tabIndex = 0;
     canvas.setAttribute("aria-label", "Game world. Move with arrow keys or WASD, E to interact, M for the map.");
     var cx = canvas.getContext("2d");
     var hero = { x: SPX, y: SPY, dir: 0, moving: false, path: null, goal: null, act: null, frame: 0 };
-    var keys = {}, parts = [], floats = [], toasts = [], pend = null, mapOpen = false, steer = null, mark = null, running = false, last = 0, saveT = 0, fogDirty = true, tapT = 0;
+    var keys = {}, parts = [], floats = [], toasts = [], pend = null, mapOpen = false, steer = null, joy = null, joyId = null, coarse = false, mark = null, running = false, last = 0, saveT = 0, fogDirty = true, tapT = 0;
     var mapCv = document.createElement("canvas"); mapCv.width = W; mapCv.height = H; var mc = mapCv.getContext("2d");
     var nodeIcons = {}, nearest = null, lastZone = "";
     var rng = Math.random;
 
+    try { coarse = (window.matchMedia && matchMedia("(pointer: coarse)").matches) || "ontouchstart" in window || /[?&]touch=1/.test(location.search); } catch (e) { coarse = false; }
+    var JOY = { x: 54, r: 38 }, BTN = { r: 24 };
+    function joyC() { return { x: JOY.x, y: canvas.height - 54 }; }
+    function actC() { return { x: canvas.width - 44, y: canvas.height - 48 }; }
+    function eatC() { return { x: canvas.width - 44, y: canvas.height - 92 }; }
     function im(path) { if (!IM[path]) { IM[path] = new Image(); IM[path].src = PACK + path; } return IM[path]; }
     function ok(i) { return i.complete && i.naturalWidth > 0; }
     function tileColor(x, y) { var i = y * W + x; return G.water[i] ? "#2d5f9a" : MAPCOL[BIOMES[G.biome[i]]]; }
@@ -348,7 +354,8 @@
       var t = Date.now(), dx = 0, dy = 0, speed = 4.4;
       if (!mapOpen) {
         if (keys.ArrowLeft || keys.a) dx -= 1; if (keys.ArrowRight || keys.d) dx += 1; if (keys.ArrowUp || keys.w) dy -= 1; if (keys.ArrowDown || keys.s) dy += 1;
-        if (steer) { var ddx = steer.x - ((hero.x - camX()) * TS), ddy = steer.y - ((hero.y - camY()) * TS - 14); if (Math.sqrt(ddx * ddx + ddy * ddy) > 12) { dx = ddx; dy = ddy; } }
+        if (joy && (Math.abs(joy.x) > 0.2 || Math.abs(joy.y) > 0.2)) { dx = joy.x; dy = joy.y; }
+        else if (steer) { var ddx = steer.x - ((hero.x - camX()) * TS), ddy = steer.y - ((hero.y - camY()) * TS - 14); if (Math.sqrt(ddx * ddx + ddy * ddy) > 12) { dx = ddx; dy = ddy; } }
       }
       var manual = dx !== 0 || dy !== 0;
       if (manual) { hero.path = null; hero.goal = null; if (hero.act) hero.act = null; var l = Math.sqrt(dx * dx + dy * dy); dx /= l; dy /= l; }
@@ -517,9 +524,21 @@
       if (nearest) txt("E / tap: " + labelFor(nearest), canvas.width / 2, canvas.height - 10, "#fde68a", 10, "center");
       toasts = toasts.filter(function (q) { return t - q.at < 3500; });
       toasts.forEach(function (q, i) { cx.globalAlpha = Math.min(1, (3500 - (t - q.at)) / 600); txt(q.t, canvas.width / 2, 66 + i * 12, "#fff", 9, "center"); cx.globalAlpha = 1; });
+      var q = h.quests || [];
+      if (q.length) { cx.fillStyle = "rgba(11,16,32,0.5)"; cx.fillRect(4, 56, 118, 4 + q.length * 10); q.forEach(function (e, i) { txt(e.t + " " + e.have + "/" + e.need, 8, 65 + i * 10, "#e5e7eb", 7); }); }
+      if (h.saved && t - h.saved < 1800) { cx.globalAlpha = Math.min(1, (1800 - (t - h.saved)) / 500); txt("● Saved", canvas.width - 52, my + 98, "#86efac", 8, "center"); cx.globalAlpha = 1; }
+      if (coarse && !mapOpen) drawPad();
       if (mapOpen) drawMap(t);
     }
+    function circ(x, y, r, a) { cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fillStyle = "rgba(255,255,255," + a + ")"; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = "rgba(255,255,255,0.45)"; cx.stroke(); }
+    function drawPad() {
+      var j = joyC(), a = actC(), e = eatC();
+      circ(j.x, j.y, JOY.r, 0.1); circ(j.x + (joy ? joy.x * 20 : 0), j.y + (joy ? joy.y * 20 : 0), 15, joy ? 0.35 : 0.2);
+      circ(a.x, a.y, BTN.r, nearest ? 0.35 : 0.12); txt("E", a.x, a.y + 4, "#fff", 12, "center");
+      circ(e.x, e.y, 16, 0.12); txt("Eat", e.x, e.y + 3, "#fff", 8, "center");
+    }
     var MAPR = { x: 16, y: 0, s: 2.5 };
+    if (canvas.width < 480) { MAPR.s = (canvas.width - 8) / W; MAPR.x = 4; }
     function drawMap(t) {
       cx.fillStyle = "rgba(5,8,20,0.94)"; cx.fillRect(0, 0, canvas.width, canvas.height);
       cx.drawImage(mapCv, 0, 0, W, H, MAPR.x, MAPR.y, W * MAPR.s, H * MAPR.s);
@@ -560,12 +579,23 @@
     window.addEventListener("blur", function () { keys = {}; steer = null; });
     function cpos(e) { var r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height }; }
     var down = null;
-    canvas.addEventListener("pointerdown", function (e) { canvas.focus({ preventScroll: true }); var p = cpos(e); down = { x: p.x, y: p.y, at: Date.now(), moved: false }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } });
+    function inC(p, c, r) { return Math.pow(p.x - c.x, 2) + Math.pow(p.y - c.y, 2) <= r * r; }
+    function joyMove(p) { var c = joyC(), dx = p.x - c.x, dy = p.y - c.y, l = Math.sqrt(dx * dx + dy * dy) || 1, k = Math.min(1, l / JOY.r); joy = { x: dx / l * k, y: dy / l * k }; }
+    canvas.addEventListener("pointerdown", function (e) {
+      if (coarse && !mapOpen && joyId === null) {
+        var q = cpos(e);
+        if (inC(q, joyC(), JOY.r + 14)) { joyId = e.pointerId; joyMove(q); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } e.preventDefault(); return; }
+        if (inC(q, actC(), BTN.r + 8)) { if (nearest) interact(nearest); e.preventDefault(); return; }
+        if (inC(q, eatC(), 22)) { if (opts.onEat) opts.onEat(); e.preventDefault(); return; }
+      }
+      canvas.focus({ preventScroll: true }); var p = cpos(e); down = { x: p.x, y: p.y, at: Date.now(), moved: false }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } });
     canvas.addEventListener("pointermove", function (e) {
+      if (e.pointerId === joyId) { joyMove(cpos(e)); return; }
       if (!down || mapOpen) return; var p = cpos(e);
       if (down.moved || Date.now() - down.at > 250 || Math.abs(p.x - down.x) + Math.abs(p.y - down.y) > 14) { down.moved = true; steer = p; }
     });
     function up(e) {
+      if (e.pointerId === joyId) { joyId = null; joy = null; return; }
       if (!down) return; var p = cpos(e), d = down; down = null; steer = null;
       if (d.moved) return;
       if (mapOpen) { mapTap(p.x, p.y); return; }
@@ -585,7 +615,7 @@
       else goTo(Math.floor(wx), Math.floor(wy));
     }
     canvas.addEventListener("pointerup", up);
-    canvas.addEventListener("pointercancel", function () { down = null; steer = null; });
+    canvas.addEventListener("pointercancel", function (e) { if (e.pointerId === joyId) { joyId = null; joy = null; } down = null; steer = null; });
 
     // ---------- loop ----------
     function frame(ts) {
@@ -596,13 +626,13 @@
     }
     function attach(parent) {
       parent.appendChild(canvas);
-      keys = {}; steer = null; down = null; hero.path = null; hero.goal = null;
+      keys = {}; steer = null; joy = null; joyId = null; down = null; hero.path = null; hero.goal = null;
       if (S !== opts.save()) loadSave();
       if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
     }
     function battleResult(res) {
       var p = pend; pend = null; if (!p) return;
-      keys = {}; steer = null; down = null; hero.path = null; hero.goal = null;
+      keys = {}; steer = null; joy = null; joyId = null; down = null; hero.path = null; hero.goal = null;
       var m = p.mon, bs = p.boss, ex = m ? m.x : bs.x + 0.5, ey = m ? m.y : bs.y + 0.5;
       if (res === "win") {
         if (m) m.dead = Date.now() + MON_RESPAWN; else S.world.dep["b" + bs.id] = Date.now();

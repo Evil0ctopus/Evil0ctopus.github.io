@@ -72,11 +72,35 @@
 @keyframes hr-float { 0% { opacity: 1; top: 20px; } 100% { opacity: 0; top: -20px; } }
 .hr-shake { animation: hr-shake 0.3s 0.5s; }
 @keyframes hr-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-@media (prefers-reduced-motion: reduce) { .hr-shake, .hr-pop { animation: none !important; } }
+.hr-shake2 { animation: hr-shake 0.3s 0.3s; }
+.hr-pop.crit { font-size: 1.5rem; color: #fbbf24; }
+.hr-pop.heal { color: #86efac; left: 70%; animation: hr-float 0.9s ease-out 0.1s; }
+.hr-lunge-l { animation: hr-lunge-l 0.5s ease-in-out; }
+.hr-lunge-r { animation: hr-lunge-r 0.5s ease-in-out 0.5s backwards; }
+@keyframes hr-lunge-l { 0%, 100% { transform: translateX(0); } 40% { transform: translateX(40px); } }
+@keyframes hr-lunge-r { 0%, 100% { transform: translateX(0); } 40% { transform: translateX(-40px); } }
+.hr-hit-r canvas { animation: hr-flash 0.35s 0.3s; }
+.hr-hit-l canvas { animation: hr-flash 0.35s 0.7s; }
+@keyframes hr-flash { 0%, 100% { filter: none; } 30% { filter: brightness(3) saturate(0.3); } 60% { filter: brightness(1.8) sepia(1) hue-rotate(-30deg); } }
+.hr-fx { position: absolute; left: 50%; top: 35%; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; pointer-events: none; opacity: 0; animation: hr-burst 0.5s ease-out 0.3s; }
+@keyframes hr-burst { 0% { opacity: 1; transform: scale(0.2) rotate(0); } 100% { opacity: 0; transform: scale(1.4) rotate(90deg); } }
+.fx-slash { background: linear-gradient(135deg, transparent 42%, #fff 46%, #fff 54%, transparent 58%); border-radius: 0; }
+.fx-knight { background: radial-gradient(circle, #fff 0, #93c5fd 40%, transparent 70%); }
+.fx-wizard { background: radial-gradient(circle, #fde68a 0, #f97316 40%, transparent 70%); }
+.fx-assassin { background: linear-gradient(60deg, transparent 40%, #a78bfa 48%, #fff 50%, transparent 58%), linear-gradient(120deg, transparent 40%, #a78bfa 48%, #fff 50%, transparent 58%); border-radius: 0; }
+.fx-ranger { background: repeating-linear-gradient(100deg, transparent 0 14px, #bbf7d0 14px 17px); border-radius: 0; }
+.fx-necromancer { background: radial-gradient(circle, #c084fc 0, #4c1d95 45%, transparent 70%); }
+.fx-pirate { background: linear-gradient(120deg, transparent 30%, #fff 35%, transparent 40%, transparent 55%, #fde68a 60%, transparent 65%); border-radius: 0; }
+.fx-farmer { background: radial-gradient(circle, #fef08a 0, #84cc16 45%, transparent 70%); }
+.fx-cleric { background: radial-gradient(circle, #fff 0, #fde68a 45%, transparent 70%); }
+@media (prefers-reduced-motion: reduce) { .hr-shake, .hr-shake2, .hr-pop, .hr-fx, .hr-lunge-l, .hr-lunge-r, .hr-hit-l canvas, .hr-hit-r canvas { animation: none !important; } }
 @media (max-width: 720px) {
   .hr-arena canvas { width: 96px !important; height: 96px !important; }
   .hr-cmds button, .hr-tabs button { flex: 1 1 45%; min-height: 44px; }
-  .hr-top .hr-tabs button { flex: 1 1 28%; min-height: 38px; padding: 0.25rem 0.4rem; }
+  .hr-top .hr-tabs { flex-wrap: nowrap; width: 100%; margin-bottom: 0.2rem; }
+  .hr-top .hr-tabs button { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 0.2rem 0.1rem; font-size: 0.78rem; }
+  .hr-top .hr-tools { flex: 1 1 auto; width: auto; }
+  .hr-top .hr-tools button, .hr-top > button { min-height: 30px; font-size: 0.72rem; padding: 0.15rem 0.35rem; }
   #heroes-frame { height: 1500px; }
 }
 
