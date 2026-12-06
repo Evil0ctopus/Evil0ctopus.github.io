@@ -216,6 +216,7 @@
     { id: "tame-all", name: "Menagerie", desc: "Capture every creature species.", test: function (s) { return Object.keys(s.tamed).length >= species().length; } },
     { id: "side-5", name: "Good neighbor", desc: "Complete 5 side quests.", test: function (s) { return Object.keys(s.side.done).length >= 5; } },
     { id: "bestiary", name: "Naturalist", desc: "Record every foe in the bestiary.", test: function (s) { return bestiaryList().every(function (f) { return f.name in s.best; }); } },
+    { id: "ngplus", name: "Veteran of the Deep", desc: "Begin New Game+.", test: function (s) { return s.ng >= 1; } },
     { id: "craft-5", name: "Tinkerer", desc: "Craft 5 things.", test: function (s) { return s.stats.crafted >= 5; } },
     { id: "level-10", name: "Seasoned", desc: "Reach level 10.", test: function (s) { return s.level >= 10 || s.stats.bestLevel >= 10; } },
     { id: "rich", name: "Pearl baron", desc: "Hold 1000 pearls.", test: function (s) { return s.gold >= 1000; } },
@@ -241,7 +242,7 @@
   function fresh() {
     return {
       level: 1, xp: 0, hp: 50, gold: 0, inv: {}, weapon: null, armor: null, zone: "hollow", log: [], story: { ch: 0, state: "new", prog: 0, chests: {}, ended: false, intro: false },
-      shards: 0, ach: {}, mute: false, last: Date.now(), party: [], pstate: {}, charm: null, limit: 0, tamed: {}, summon: null, side: { active: {}, done: {} }, best: {}, up: { weapon: 0, armor: 0, charm: 0 },
+      shards: 0, ach: {}, mute: false, last: Date.now(), party: [], pstate: {}, charm: null, limit: 0, tamed: {}, summon: null, side: { active: {}, done: {} }, best: {}, ng: 0, up: { weapon: 0, armor: 0, charm: 0 },
       stats: { gathered: 0, kills: 0, bosses: 0, bossIds: [], crafted: 0, bestLevel: 1 }
     };
   }
@@ -267,10 +268,10 @@
   var canvas = $("screen");
   var ctx = canvas.getContext("2d");
 
-  function load() {
+  function load(raw) {
     var base = fresh();
     try {
-      var d = JSON.parse(localStorage.getItem(SAVE_KEY));
+      var d = JSON.parse(raw === undefined ? localStorage.getItem(SAVE_KEY) : raw);
       if (d && typeof d.level === "number" && d.inv) {
         var merged = Object.assign(base, d);
         merged.stats = Object.assign(base.stats, d.stats || {});
@@ -299,6 +300,66 @@
   function save() {
     s.last = Date.now();
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* storage unavailable */ }
+  }
+
+  /* ---------- time, scaling and save slots ---------- */
+  var DAY_MS = 240000;
+  var SLOT_COUNT = 3;
+  var stepsSince = 0;
+  function dayPhase() { return (Date.now() % DAY_MS) / DAY_MS; }
+  function darkness() {
+    var p = dayPhase();
+    if (p < 0.45) return 0;
+    if (p < 0.55) return (p - 0.45) / 0.1;
+    if (p < 0.9) return 1;
+    return (1 - p) / 0.1;
+  }
+  function isNight() { return darkness() > 0.5; }
+  function ngMult() { return 1 + 0.5 * (s.ng || 0); }
+  function slotKey(i) { return SAVE_KEY + "-slot" + i; }
+  function validSave(raw) {
+    try { var d = JSON.parse(raw); return d && typeof d.level === "number" && d.inv && typeof d.inv === "object" ? d : null; } catch (e) { return null; }
+  }
+  function slotInfo(i) {
+    try { return validSave(localStorage.getItem(slotKey(i))); } catch (e) { return null; }
+  }
+  function applySave(raw) {
+    s = load(raw);
+    enemy = null; battle = null; mode = "world"; dialog = null;
+    enterZone(s.zone, true);
+    log("Save loaded.", "info");
+    render();
+  }
+  function saveSlot(i) {
+    save();
+    try { localStorage.setItem(slotKey(i), JSON.stringify(s)); log("Saved to slot " + i + ".", "info"); } catch (e) { log("Could not write the save slot.", "bad"); }
+    render();
+  }
+  function loadSlot(i) {
+    var raw = null;
+    try { raw = localStorage.getItem(slotKey(i)); } catch (e) { /* unavailable */ }
+    if (!validSave(raw) || enemy) return;
+    if (window.confirm("Load slot " + i + "? Unsaved progress is replaced.")) applySave(raw);
+  }
+  function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify(s)))); }
+  function importCode(code) {
+    var raw = null;
+    try { raw = decodeURIComponent(escape(atob(String(code).trim()))); } catch (e) { /* invalid */ }
+    if (!validSave(raw)) { log("That save code is not valid.", "bad"); render(); return; }
+    if (window.confirm("Import this save? Current progress is replaced.")) { applySave(raw); save(); }
+  }
+  function newGamePlus() {
+    if (!s.story.ended || enemy) return;
+    if (!window.confirm("Begin New Game+? The story, level, items and pearls reset. You keep gear, Tide shards, companions, creatures and the bestiary. Foes gain 50% more health and attack, and you earn 3 Tide shards.")) return;
+    var keep = { shards: s.shards + 3, ach: s.ach, mute: s.mute, stats: s.stats, party: s.party, pstate: s.pstate, tamed: s.tamed, summon: s.summon, best: s.best,
+      ng: (s.ng || 0) + 1, weapon: s.weapon, armor: s.armor, charm: s.charm, up: s.up };
+    s = Object.assign(fresh(), keep);
+    healParty(true);
+    log("New Game+ " + s.ng + " begins. The deep grows fiercer.", "info");
+    checkAchievements();
+    enterZone("hollow", true);
+    render();
+    startIntro();
   }
 
   var SIDE_MAX_ACTIVE = 3;
@@ -818,7 +879,13 @@
     if (node) gatherNode(node); else SFX.step();
     if (nx === world.portal.x && ny === world.portal.y) { openMenu("travel"); return; }
     var near = world.foes.find(function (f) { return !f.dead && Math.abs(f.x - nx) + Math.abs(f.y - ny) === 1; });
-    if (near && t > grace) startBattle(near, false);
+    if (near && t > grace) { startBattle(near, false); return; }
+    var zf = world.zone.foes;
+    if (!world.zone.town && zf && zf.length && ++stepsSince >= 8 && t > grace && Math.random() < (isNight() ? 0.08 : 0.04)) {
+      stepsSince = 0;
+      log("Ambush!", "bad");
+      startBattle({ def: zf[rnd(0, zf.length - 1)] }, false);
+    }
   }
 
   function updateWorld(t) {
@@ -869,9 +936,9 @@
 
   function startBattle(ref, isBoss) {
     var def = isBoss ? zone().boss : ref.def;
-    var max = Math.round(def.hp * (1 + 0.5 * s.party.length));
+    var max = Math.round(def.hp * (1 + 0.5 * s.party.length) * ngMult());
     var fx0 = FOE_FX[def.name] || {};
-    enemy = { def: def, hp: max, max: max, boss: isBoss, ref: ref, weak: fx0.weak || null, inflict: fx0.inflict || null, status: { poison: 0, stun: 0 } };
+    enemy = { def: def, hp: max, max: max, boss: isBoss, ref: ref, weak: fx0.weak || null, inflict: fx0.inflict || null, am: ngMult() * (isNight() ? 1.2 : 1), status: { poison: 0, stun: 0 } };
     mode = "battle";
     recordBest(def.name, false);
     battle = { cmd: 0, sub: null, busy: false, over: false, hitT: 0, hurtT: 0, hurtId: "hero", started: now(), last: now(),
@@ -988,7 +1055,7 @@
     }
     storyKill(enemy.boss);
     SFX.win();
-    gainXp(f.xp);
+    gainXp(isNight() ? Math.ceil(f.xp * 1.25) : f.xp);
     battle.over = true;
     battle.ready = null;
     checkAchievements();
@@ -1114,7 +1181,7 @@
     }
     var live = liveMembers();
     var id = live[rnd(0, live.length - 1)];
-    var hit = Math.max(1, enemy.def.atk + rnd(-2, 2) - mDef(id));
+    var hit = Math.max(1, Math.round(enemy.def.atk * enemy.am) + rnd(-2, 2) - mDef(id));
     if (b.guard) hit = Math.max(1, Math.ceil(hit / 2));
     b.guard = false;
     setHp(id, mHp(id) - hit);
@@ -1158,7 +1225,7 @@
       setTimeout(function () { endBattle("fled"); }, 700);
     } else {
       var id = curActor();
-      var hit = Math.max(1, enemy.def.atk - mDef(id));
+      var hit = Math.max(1, Math.round(enemy.def.atk * enemy.am) - mDef(id));
       setHp(id, Math.max(1, mHp(id) - hit));
       log("Failed to flee! " + mInfo(id).name + " took " + hit + ".", "bad");
       var p = partyPos(partyIdx(id));
@@ -1276,7 +1343,7 @@
     if (!window.confirm("Rebirth? You reset level, gear, items and pearls, and gain " + gain +
       " Tide shard" + (gain > 1 ? "s" : "") + " (+" + gain * 10 + "% attack and XP forever).")) return;
     var story = Object.assign({}, s.story, { chests: {} });
-    var keep = { shards: s.shards + gain, ach: s.ach, mute: s.mute, stats: s.stats, story: story, party: s.party, pstate: s.pstate, tamed: s.tamed, summon: s.summon, best: s.best };
+    var keep = { shards: s.shards + gain, ach: s.ach, mute: s.mute, stats: s.stats, story: story, party: s.party, pstate: s.pstate, tamed: s.tamed, summon: s.summon, best: s.best, ng: s.ng };
     keep.stats.bestLevel = Math.max(keep.stats.bestLevel, s.level);
     s = Object.assign(fresh(), keep);
     healParty(true);
@@ -1399,7 +1466,7 @@
 
   function tabStatus(body) {
     var dl = el("dl", "ff-stats");
-    [["Level", s.level], ["Attack", atk()], ["Defense", def()], ["Pearls", s.gold], ["Tide shards", s.shards],
+    [["Level", s.level], ["Attack", atk()], ["Defense", def()], ["Pearls", s.gold], ["Tide shards", s.shards], ["Time", isNight() ? "Night" : "Day"], ["New Game+", s.ng || 0],
       ["Weapon", gearLabel("weapon")], ["Armor", gearLabel("armor")], ["Charm", gearLabel("charm")]].forEach(function (p) {
       var d = el("div");
       d.appendChild(el("dt", "", p[0]));
@@ -1551,6 +1618,29 @@
         startIntro();
       }
     }));
+    if (s.story.ended) {
+      body.appendChild(document.createTextNode(" "));
+      body.appendChild(button("New Game+" + (s.ng ? " (" + s.ng + ")" : ""), "ff-btn", newGamePlus, !!enemy));
+    }
+    body.appendChild(el("h3", "", "Save slots"));
+    var sl = el("ul", "ff-list");
+    for (var i = 1; i <= SLOT_COUNT; i++) (function (n) {
+      var d = slotInfo(n);
+      var li = el("li");
+      li.appendChild(el("span", "", "Slot " + n + " — " + (d ? "Level " + d.level + ", chapter " + ((d.story && d.story.ch) || 0) + (d.ng ? ", NG+" + d.ng : "") : "empty")));
+      li.appendChild(button("Save", "ff-btn", function () { saveSlot(n); }));
+      li.appendChild(button("Load", "ff-btn", function () { loadSlot(n); }, !d || !!enemy));
+      sl.appendChild(li);
+    })(i);
+    body.appendChild(sl);
+    var box = el("textarea", "ff-code");
+    box.rows = 3;
+    box.setAttribute("aria-label", "Save code");
+    box.placeholder = "Export a save code here, or paste one to import.";
+    body.appendChild(box);
+    body.appendChild(button("Export", "ff-btn", function () { box.value = exportCode(); box.select(); }));
+    body.appendChild(document.createTextNode(" "));
+    body.appendChild(button("Import", "ff-btn", function () { importCode(box.value); }, !!enemy));
     body.appendChild(el("p", "dim", "Controls: arrows or WASD to swim, M or Esc for the menu. In battle: arrows and Enter, or tap."));
   }
 
@@ -1911,13 +2001,20 @@
     drawFx("screen", t);
   }
 
+  function drawDayNight() {
+    var d = darkness();
+    if (d > 0) { ctx.fillStyle = "rgba(8,16,56," + (0.42 * d).toFixed(3) + ")"; ctx.fillRect(0, 0, W, H); }
+    emoji(isNight() ? "🌙" : "☀️", W - 100, 14, 14);
+  }
+
   function frame() {
     var t = now();
     if (mode === "world" && !menuOpen) updateWorld(t);
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     ctx.clearRect(0, 0, W, H);
     if (mode === "battle" && battle) tickBattle(t);
-    if (mode === "battle" && battle) drawBattle(t); else drawWorld(t);
+    if (mode === "battle" && battle) drawBattle(t);
+    else { drawWorld(t); drawDayNight(); }
     requestAnimationFrame(frame);
   }
 
