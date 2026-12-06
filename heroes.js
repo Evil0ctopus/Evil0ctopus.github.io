@@ -90,8 +90,34 @@
     c.drawImage(SHEET, (idx % 12) * 16, Math.floor(idx / 12) * 16, 16, 16, 0, 0, 16, 16);
     canvas.style.width = canvas.style.height = size + "px";
   }
-  function drawHero(canvas, id, size) { drawImg(canvas, img(PACK + "chars/" + id + ".png"), size); }
-  function drawMonster(canvas, m) { drawImg(canvas, img(PACK + "monsters/" + m.sprite + ".png"), 128); }
+  // Animated sprites. Character sheets: 6 cols, rows idle 0 / attack 9 / hurt 12. Creature sheets: 5 cols, rows idle 0 / attack 2 / hurt 3.
+  var ROWS = { char: { idle: [0, 4], attack: [9, 4], hurt: [12, 2] }, creature: { idle: [0, 4], attack: [2, 4], hurt: [3, 2] } };
+  var CREATURE_SPRITES = { slime: 1, wolf: 1, drake: 1 };
+  var anims = [];
+  var fx = {};
+  function drawAnim(canvas, im, kind, size, who) {
+    canvas.width = canvas.height = 32;
+    canvas.style.width = canvas.style.height = size + "px";
+    anims.push({ canvas: canvas, im: im, kind: kind, who: who });
+    paint(anims[anims.length - 1], Date.now());
+  }
+  function paint(a, now) {
+    var e = a.who && fx[a.who], state = "idle", f;
+    if (e && now >= e.t && now - e.t < 150 * ROWS[a.kind][e.state][1]) { state = e.state; f = Math.floor((now - e.t) / 150); }
+    else f = Math.floor(now / 160);
+    var r = ROWS[a.kind][state];
+    var c = a.canvas.getContext("2d");
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, 32, 32);
+    c.drawImage(a.im, (f % r[1]) * 32, r[0] * 32, 32, 32, 0, 0, 32, 32);
+  }
+  setInterval(function () {
+    var now = Date.now();
+    anims = anims.filter(function (a) { return document.body.contains(a.canvas); });
+    anims.forEach(function (a) { paint(a, now); });
+  }, 80);
+  function drawHero(canvas, id, size, who) { drawAnim(canvas, img(PACK + "chars/" + id + ".png"), "char", size, who); }
+  function drawMonster(canvas, m) { drawAnim(canvas, img(PACK + "monsters/" + m.sprite + ".png"), CREATURE_SPRITES[m.sprite] ? "creature" : "char", 128, "foe"); }
   function gearIcon(type) {
     var cv = el("canvas", { class: "hr-icon", "aria-hidden": "true" });
     if (GEAR_IMG.indexOf(type) >= 0) drawImg(cv, img(PACK + "gear/" + type + ".png"), 32);
@@ -272,11 +298,14 @@
       if (Math.random() < 0.4 + st.spd / 40) { say("You escaped."); battle = null; save(); return render(); }
       out.push("Couldn't escape!");
     }
+    var now = Date.now();
+    if (kind === "attack" || kind === "ability") { fx.hero = { state: "attack", t: now }; fx.foe = { state: "hurt", t: now + 300 }; }
     if (f.hp <= 0) return winBattle(out);
     if (f.stun) { f.stun = false; out.push(f.def.n + " is stunned."); }
     else {
       var hit = Math.max(1, Math.round(f.atk * rnd(85, 115) / 100) - st.def);
       if (b.guard) hit = Math.ceil(hit / 2);
+      fx.foe = { state: "attack", t: now + 500 }; fx.hero = { state: "hurt", t: now + 700 };
       S.hp -= hit; out.push(f.def.n + " hits you for " + hit + ".");
     }
     b.log = out;
@@ -430,7 +459,7 @@
   function viewBattle() {
     var b = battle, st = stats(S), f = b.foe, cl = CLASSES[S.cls];
     var pc = el("canvas", { "aria-hidden": "true" }), mc = el("canvas", { "aria-hidden": "true" });
-    drawHero(pc, S.cls, 128); drawMonster(mc, f.def);
+    drawHero(pc, S.cls, 128, "hero"); drawMonster(mc, f.def);
     var cmds = el("div", { class: "hr-cmds" }, [
       el("button", { type: "button", onclick: function () { playerAct("attack"); } }, ["Attack"]),
       el("button", { type: "button", disabled: S.mp < cl.ability.cost, onclick: function () { playerAct("ability"); } }, [cl.ability.name + " (" + cl.ability.cost + " MP)"]),
