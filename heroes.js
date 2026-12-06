@@ -128,6 +128,20 @@
     anims = anims.filter(function (a) { return document.body.contains(a.canvas); });
     anims.forEach(function (a) { paint(a, now); });
   }, 80);
+  var BIOME = { slime: "forest", goblin: "village", wolf: "snow", skeleton: "dungeon", drake: "ruins", boss_slime_king: "forest", boss_stone_golem: "ruins", boss_frost_wyrm: "snow", boss_lich_king: "dungeon", boss_shadow_lord: "swamp", boss_elder_dragon: "castle" };
+  var BIOMES = ["forest", "village", "snow", "dungeon", "ruins", "swamp", "castle"];
+  // Ground tiles are row 0 of each tileset (8 columns); picked from a per-fight seed so the scene is stable between renders.
+  function backdrop(biome, seed) {
+    var cv = document.createElement("canvas"), w = 10, h = 4;
+    cv.width = w * 32; cv.height = h * 32;
+    var c = cv.getContext("2d"), im = img(PACK + "env/" + biome + ".png"), s = seed;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      s = (s * 9301 + 49297) % 233280;
+      var col = s / 233280 < 0.6 ? s % 4 : 4 + s % 4;
+      c.drawImage(im, col * 32, 0, 32, 32, x * 32, y * 32, 32, 32);
+    }
+    return cv.toDataURL();
+  }
   function drawHero(canvas, id, size, who) { drawAnim(canvas, img(PACK + "chars/" + id + ".png"), "char", size, who); }
   function drawMonster(canvas, m) { drawAnim(canvas, img(PACK + "monsters/" + m.sprite + ".png"), m.boss || CREATURE_SPRITES[m.sprite] ? "creature" : "char", m.boss ? 160 : 128, "foe", m.boss ? 64 : 32); }
   function gearIcon(type) {
@@ -287,7 +301,7 @@
       var scale = 1 + 0.03 * S.skills.fighting.lv;
       foe = { def: boss, hp: Math.floor(boss.hp * scale), max: Math.floor(boss.hp * scale), atk: Math.floor(boss.atk * scale), arm: boss.def, stun: false };
     }
-    battle = { foe: foe, guard: false, over: false };
+    battle = { foe: foe, guard: false, over: false, seed: rnd(1, 99999) };
     battle.log = [boss ? "The " + boss.n + " blocks your path!" : "A wild " + battle.foe.def.n + " appears!"];
     render();
   }
@@ -499,7 +513,7 @@
     var log = el("div", { "aria-live": "polite" }, b.log.map(function (l) { return el("p", { text: l, style: "margin:.1rem 0" }); }));
     return el("div", { class: "hr-box hr-battle" }, [
       el("h2", { text: "Battle: " + f.def.n + " (Lv " + f.def.lv + ")" }),
-      el("div", { class: "hr-arena" }, [el("div", {}, [pc, bar("hp", S.hp, st.hp, "You"), bar("mp", S.mp, st.mp, "MP")]), el("div", {}, [mc, bar("hp", f.hp, f.max, f.def.n)])]),
+      el("div", { class: "hr-arena", style: "background-image:url(" + backdrop(BIOME[f.def.sprite] || "forest", b.seed) + ")" }, [el("div", {}, [pc, bar("hp", S.hp, st.hp, "You"), bar("mp", S.mp, st.mp, "MP")]), el("div", {}, [mc, bar("hp", f.hp, f.max, f.def.n)])]),
       log, cmds
     ]);
   }
@@ -522,6 +536,7 @@
   }
 
   var assets = ["tilemap"].concat(Object.keys(CLASSES).map(function (k) { return PACK + "chars/" + k + ".png"; }));
+  BIOMES.forEach(function (b) { assets.push(PACK + "env/" + b + ".png"); });
   MONSTERS.concat(BOSSES).forEach(function (m) { assets.push(PACK + "monsters/" + m.sprite + ".png"); });
   GEAR_IMG.forEach(function (g) { assets.push(PACK + "gear/" + g + ".png"); });
   var pending = assets.length;

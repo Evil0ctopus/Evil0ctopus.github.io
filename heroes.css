@@ -46,8 +46,9 @@
 .hr-log p { margin: 0.1rem 0; }
 
 .hr-battle { display: grid; gap: 0.6rem; }
-.hr-arena { display: flex; justify-content: space-around; align-items: end; }
-.hr-arena canvas { width: 128px; height: 128px; }
+.hr-arena { display: flex; justify-content: space-around; align-items: end; padding: .6rem; border-radius: 8px; background-size: cover; background-position: center; image-rendering: pixelated; }
+.hr-arena > div { background: rgba(10, 15, 40, .6); padding: .4rem; border-radius: 6px; }
+.hr-arena canvas { background: transparent; border: 0; }
 .hr-cmds { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .hr-icon { width: 32px; height: 32px; image-rendering: pixelated; float: left; margin-right: 0.4rem; }
-.hr-card canvas, .hr-portrait canvas, .hr-arena canvas { background: #1b2660; }
+.hr-card canvas, .hr-portrait canvas { background: #1b2660; }
