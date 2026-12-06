@@ -37,6 +37,10 @@
 .r-uncommon { border-color: #4ade80 !important; }
 .r-rare { border-color: #60a5fa !important; }
 .r-epic { border-color: #c084fc !important; }
+.r-legendary { border-color: #fbbf24 !important; box-shadow: 0 0 8px rgba(251, 191, 36, 0.6); }
+.hr-world { text-align: center; }
+.hw-canvas { width: 100%; max-width: min(100%, calc(78vh * 1.6)); image-rendering: pixelated; border: 2px solid #334155; border-radius: 6px; background: #000; touch-action: none; outline: none; }
+.hw-canvas:focus-visible { border-color: #fbbf24; }
 .hr-inv { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.4rem; }
 .hr-mats { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin: 0.5rem 0 0; font-size: 0.85rem; }
 
@@ -72,6 +76,7 @@
 @media (max-width: 720px) {
   .hr-arena canvas { width: 96px !important; height: 96px !important; }
   .hr-cmds button, .hr-tabs button { flex: 1 1 45%; min-height: 44px; }
+  .hr-top .hr-tabs button { flex: 1 1 28%; min-height: 38px; padding: 0.25rem 0.4rem; }
   #heroes-frame { height: 1500px; }
 }
 
