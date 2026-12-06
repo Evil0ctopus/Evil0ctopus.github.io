@@ -103,3 +103,4 @@
 .ff-member p { margin: 0.2rem 0; font-size: 0.85rem; }
 .ff-member.locked { opacity: 0.6; font-size: 0.85rem; }
 .ff-quests li.locked { opacity: 0.55; }
+.ff-code { width: 100%; box-sizing: border-box; margin: 0.4rem 0; font: 0.75rem monospace; }
