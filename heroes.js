@@ -1,0 +1,489 @@
+(function () {
+  "use strict";
+
+  var SAVE_KEY = "heroes-of-the-reef-v1";
+  var SKILLS = ["farming", "hunting", "fighting", "gathering", "crafting"];
+  var SLOTS = ["weapon", "offhand", "head", "chest", "legs", "ring"];
+  var RARITY = ["common", "uncommon", "rare", "epic"];
+  var RMULT = [1, 1.25, 1.55, 2];
+
+  // base: hp, mp, atk, def, mag, spd. bonus: extra XP multiplier per skill.
+  var CLASSES = {
+    knight: { name: "Knight", blurb: "Tough front-liner. Great at gathering ore.", base: { hp: 60, mp: 10, atk: 7, def: 6, mag: 1, spd: 3 }, grow: { hp: 8, mp: 1, atk: 1.5, def: 1.5, mag: 0, spd: 0.3 }, bonus: { gathering: 1.25, crafting: 1.15 }, ability: { name: "Shield Bash", cost: 6, desc: "Hit for 1.3x ATK and stun the foe for a turn." }, colors: { skin: "#f1c27d", main: "#94a3b8", trim: "#e2e8f0", hair: "#78350f" }, prop: "sword", start: { weapon: "sword", offhand: "shield", chest: "mail" } },
+    wizard: { name: "Wizard", blurb: "Glass cannon with huge magic. Good at crafting.", base: { hp: 38, mp: 40, atk: 3, def: 2, mag: 9, spd: 4 }, grow: { hp: 4, mp: 4, atk: 0.4, def: 0.6, mag: 2, spd: 0.3 }, bonus: { crafting: 1.3, farming: 1.1 }, ability: { name: "Fireball", cost: 8, desc: "Burn for 2.3x MAG damage." }, colors: { skin: "#f1c27d", main: "#6d28d9", trim: "#c4b5fd", hair: "#e5e7eb" }, prop: "staff", start: { weapon: "staff", head: "hat", chest: "robe" } },
+    assassin: { name: "Assassin", blurb: "Fast, high crits. Great at hunting.", base: { hp: 44, mp: 18, atk: 8, def: 3, mag: 2, spd: 9 }, grow: { hp: 5, mp: 2, atk: 1.8, def: 0.8, mag: 0.2, spd: 0.7 }, bonus: { hunting: 1.3, gathering: 1.1 }, ability: { name: "Backstab", cost: 7, desc: "Strike for 2.6x ATK; always crits." }, colors: { skin: "#d6a77a", main: "#1f2937", trim: "#ef4444", hair: "#111827" }, prop: "dagger", start: { weapon: "dagger", head: "hood", chest: "leathervest" } },
+    ranger: { name: "Ranger", blurb: "Bow and traps. Great at hunting and farming.", base: { hp: 48, mp: 20, atk: 7, def: 4, mag: 2, spd: 6 }, grow: { hp: 6, mp: 2, atk: 1.5, def: 1, mag: 0.2, spd: 0.5 }, bonus: { hunting: 1.2, farming: 1.2 }, ability: { name: "Multishot", cost: 7, desc: "Fire 3 arrows for 0.9x ATK each." }, colors: { skin: "#f1c27d", main: "#166534", trim: "#a16207", hair: "#92400e" }, prop: "bow", start: { weapon: "bow", head: "hood", chest: "leathervest" } },
+    cleric: { name: "Cleric", blurb: "Smites and heals. Great at farming herbs.", base: { hp: 52, mp: 30, atk: 4, def: 4, mag: 7, spd: 4 }, grow: { hp: 6, mp: 3, atk: 0.8, def: 1, mag: 1.5, spd: 0.3 }, bonus: { farming: 1.3, gathering: 1.1 }, ability: { name: "Holy Smite", cost: 8, desc: "Deal 1.6x MAG and heal for half the damage." }, colors: { skin: "#f1c27d", main: "#f8fafc", trim: "#fbbf24", hair: "#a16207" }, prop: "mace", start: { weapon: "mace", offhand: "shield", chest: "robe" } }
+  };
+
+  // Gear templates. Stats are for common rarity; scaled by rarity on craft/drop.
+  var GEAR = {
+    sword: { n: "Iron Sword", slot: "weapon", s: { atk: 4 } },
+    staff: { n: "Oak Staff", slot: "weapon", s: { mag: 4 } },
+    dagger: { n: "Steel Dagger", slot: "weapon", s: { atk: 3, spd: 2 } },
+    bow: { n: "Short Bow", slot: "weapon", s: { atk: 4, spd: 1 } },
+    mace: { n: "Blessed Mace", slot: "weapon", s: { atk: 2, mag: 2 } },
+    shield: { n: "Wood Shield", slot: "offhand", s: { def: 3 } },
+    hat: { n: "Wizard Hat", slot: "head", s: { mag: 2, mp: 5 } },
+    hood: { n: "Cloth Hood", slot: "head", s: { def: 1, spd: 1 } },
+    helm: { n: "Iron Helm", slot: "head", s: { def: 2, hp: 5 } },
+    robe: { n: "Cloth Robe", slot: "chest", s: { def: 1, mag: 1, mp: 5 } },
+    leathervest: { n: "Leather Vest", slot: "chest", s: { def: 2, spd: 1 } },
+    mail: { n: "Chain Mail", slot: "chest", s: { def: 4, hp: 8 } },
+    boots: { n: "Leather Boots", slot: "legs", s: { def: 1, spd: 1 } },
+    greaves: { n: "Iron Greaves", slot: "legs", s: { def: 3, hp: 5 } },
+    ring: { n: "Copper Ring", slot: "ring", s: { hp: 6, mp: 3 } },
+    ringpow: { n: "Ring of Might", slot: "ring", s: { atk: 2, mag: 2 } },
+    bigsword: { n: "Steel Greatsword", slot: "weapon", s: { atk: 8 } },
+    arcstaff: { n: "Crystal Staff", slot: "weapon", s: { mag: 8, mp: 8 } },
+    fang: { n: "Fang Blade", slot: "weapon", s: { atk: 6, spd: 3 } }
+  };
+
+  var MATS = { wheat: "Wheat", herb: "Herb", wood: "Wood", ore: "Iron Ore", hide: "Hide", meat: "Meat", bone: "Bone", crystal: "Crystal" };
+
+  // craft: gear id, needed crafting level, mats
+  var RECIPES = [
+    { id: "boots", lv: 1, cost: { hide: 3 } },
+    { id: "hood", lv: 1, cost: { hide: 2, herb: 1 } },
+    { id: "ring", lv: 2, cost: { ore: 2, crystal: 1 } },
+    { id: "helm", lv: 3, cost: { ore: 4 } },
+    { id: "greaves", lv: 4, cost: { ore: 5, hide: 2 } },
+    { id: "mail", lv: 5, cost: { ore: 6, hide: 3 } },
+    { id: "ringpow", lv: 6, cost: { ore: 3, crystal: 3 } },
+    { id: "fang", lv: 7, cost: { bone: 6, ore: 3 } },
+    { id: "bigsword", lv: 8, cost: { ore: 10, wood: 4 } },
+    { id: "arcstaff", lv: 8, cost: { wood: 6, crystal: 6 } }
+  ];
+
+  var MONSTERS = [
+    { n: "Slime", lv: 1, hp: 22, atk: 4, def: 0, sprite: "blob", col: "#4ade80", drops: { herb: 1, crystal: 0.2 } },
+    { n: "Goblin", lv: 3, hp: 40, atk: 7, def: 2, sprite: "goblin", col: "#84cc16", drops: { hide: 1, ore: 0.5 } },
+    { n: "Dire Wolf", lv: 5, hp: 62, atk: 11, def: 3, sprite: "wolf", col: "#94a3b8", drops: { hide: 2, meat: 1 } },
+    { n: "Skeleton", lv: 8, hp: 90, atk: 15, def: 6, sprite: "skull", col: "#e5e7eb", drops: { bone: 2, crystal: 0.5 } },
+    { n: "Reef Drake", lv: 12, hp: 160, atk: 24, def: 9, sprite: "wolf", col: "#f97316", drops: { bone: 3, crystal: 1, hide: 2 } }
+  ];
+
+  // ---------- pixel art ----------
+  // Monsters are 12x12 maps: . = empty, # = body, o = eye, d = shade.
+  var MAPS = {
+    blob: ["............", "............", "....####....", "...######...", "..########..", "..#o####o#..", ".##########.", ".##########.", ".#dd####dd#.", ".##########.", "..########..", "............"],
+    goblin: ["............", "#..######..#", "##.######.##", ".#########..", "..#o####o#..", "..########..", "...#dddd#...", "....####....", "..########..", "..#.####.#..", "....#..#....", "...##..##..."],
+    wolf: ["............", "..#......#..", "..##....##..", "..########..", ".##o####o##.", ".##########.", "..###dd###..", "..########..", "..########..", "..#.#..#.#..", "..#.#..#.#..", "............"],
+    skull: ["............", "...######...", "..########..", ".##########.", ".#oo####oo#.", ".##########.", "..###dd###..", "...######...", "...#.##.#...", "...#.##.#...", "............", "............"]
+  };
+
+  function drawMap(ctx, map, col, size) {
+    var px = size / 12;
+    for (var y = 0; y < 12; y++) {
+      for (var x = 0; x < 12; x++) {
+        var c = map[y][x];
+        if (c === ".") continue;
+        ctx.fillStyle = c === "#" ? col : c === "o" ? "#000" : "rgba(0,0,0,0.35)";
+        ctx.fillRect(x * px, y * px, px, px);
+      }
+    }
+  }
+
+  // Heroes are drawn on a 32x32 grid (scaled up by CSS/pixelated rendering).
+  function drawHero(canvas, id, size) {
+    var cl = CLASSES[id];
+    var c = canvas.getContext("2d");
+    canvas.width = canvas.height = 32;
+    c.clearRect(0, 0, 32, 32);
+    function r(x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); }
+    r(10, 29, 12, 2, "rgba(0,0,0,0.3)");
+    r(12, 22, 3, 7, "#374151"); r(17, 22, 3, 7, "#374151"); // legs
+    r(11, 28, 4, 2, "#111827"); r(17, 28, 4, 2, "#111827"); // boots
+    r(10, 12, 12, 11, cl.colors.main); // torso
+    r(10, 12, 12, 2, cl.colors.trim); r(10, 20, 12, 2, cl.colors.trim); // trim/belt
+    r(7, 13, 3, 8, cl.colors.main); r(22, 13, 3, 8, cl.colors.main); // arms
+    r(7, 20, 3, 2, cl.colors.skin); r(22, 20, 3, 2, cl.colors.skin); // hands
+    r(11, 3, 10, 9, cl.colors.skin); // head
+    r(11, 3, 10, 3, cl.colors.hair);
+    r(13, 7, 2, 2, "#000"); r(17, 7, 2, 2, "#000"); // eyes
+    if (id === "wizard") { r(9, 2, 14, 2, cl.colors.main); r(12, -1, 8, 4, cl.colors.main); r(12, 2, 8, 1, cl.colors.trim); }
+    if (id === "knight") { r(10, 2, 12, 5, cl.colors.main); r(10, 6, 12, 1, "#000"); r(13, 7, 6, 1, cl.colors.skin); }
+    if (id === "assassin") { r(10, 2, 12, 5, cl.colors.main); r(12, 7, 8, 2, cl.colors.skin); r(13, 7, 2, 2, "#000"); r(17, 7, 2, 2, "#000"); r(10, 9, 12, 3, cl.colors.main); }
+    if (id === "ranger") { r(10, 2, 12, 3, cl.colors.main); r(21, 2, 3, 2, "#dc2626"); }
+    if (id === "cleric") { r(10, 2, 12, 2, cl.colors.trim); r(15, 14, 2, 6, cl.colors.trim); r(13, 16, 6, 2, cl.colors.trim); }
+    if (cl.prop === "sword") { r(25, 6, 2, 15, "#e2e8f0"); r(23, 20, 6, 2, "#a16207"); r(4, 14, 5, 7, "#78350f"); r(5, 15, 3, 5, cl.colors.trim); }
+    if (cl.prop === "staff") { r(26, 3, 2, 26, "#78350f"); r(24, 1, 6, 4, "#f472b6"); }
+    if (cl.prop === "dagger") { r(26, 14, 2, 8, "#e2e8f0"); r(5, 14, 2, 8, "#e2e8f0"); }
+    if (cl.prop === "bow") { r(4, 6, 2, 18, "#92400e"); r(6, 5, 2, 2, "#92400e"); r(6, 23, 2, 2, "#92400e"); r(7, 7, 1, 16, "#f1f5f9"); }
+    if (cl.prop === "mace") { r(26, 10, 2, 12, "#78350f"); r(24, 6, 6, 5, "#fbbf24"); }
+    canvas.style.width = canvas.style.height = size ? size + "px" : "";
+  }
+
+  function drawMonster(canvas, m) {
+    canvas.width = canvas.height = 12;
+    var c = canvas.getContext("2d");
+    c.clearRect(0, 0, 12, 12);
+    drawMap(c, MAPS[m.sprite], m.col, 12);
+  }
+
+  // ---------- state ----------
+  var app = document.getElementById("app");
+  var S = null; // save
+  var tab = "sheet";
+  var battle = null;
+  var logLines = [];
+
+  function rnd(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function xpNeeded(lv) { return Math.floor(15 * Math.pow(lv, 1.6)); }
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === "text") e.textContent = attrs[k];
+      else if (k === "onclick") e.addEventListener("click", attrs[k]);
+      else if (attrs[k] !== false && attrs[k] !== null) e.setAttribute(k, attrs[k] === true ? "" : attrs[k]);
+    });
+    (kids || []).forEach(function (k) { if (k) e.appendChild(typeof k === "string" ? document.createTextNode(k) : k); });
+    return e;
+  }
+
+  function newSave(cls) {
+    var s = { cls: cls, skills: {}, hp: 0, mp: 0, mats: { wheat: 2, herb: 1 }, bag: [], eq: {}, uid: 1, kills: 0 };
+    SKILLS.forEach(function (k) { s.skills[k] = { lv: 1, xp: 0 }; });
+    Object.keys(CLASSES[cls].start).forEach(function (slot) { s.eq[slot] = { t: CLASSES[cls].start[slot], r: 0, id: s.uid++ }; });
+    var st = stats(s);
+    s.hp = st.hp; s.mp = st.mp;
+    return s;
+  }
+
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (s && CLASSES[s.cls] && s.skills && s.eq && s.bag && s.mats) return s;
+    } catch (e) { /* fall through */ }
+    return null;
+  }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked */ } }
+
+  function charLevel(s) {
+    var total = 0;
+    SKILLS.forEach(function (k) { total += s.skills[k].lv; });
+    return 1 + Math.floor((total - SKILLS.length) / 2);
+  }
+  function gearStats(item) {
+    var out = {};
+    var g = GEAR[item.t];
+    Object.keys(g.s).forEach(function (k) { out[k] = Math.round(g.s[k] * RMULT[item.r]); });
+    return out;
+  }
+  function stats(s) {
+    var cl = CLASSES[s.cls];
+    var lv = charLevel(s) - 1;
+    var out = {};
+    Object.keys(cl.base).forEach(function (k) { out[k] = Math.floor(cl.base[k] + cl.grow[k] * lv); });
+    SLOTS.forEach(function (slot) {
+      if (!s.eq[slot]) return;
+      var gs = gearStats(s.eq[slot]);
+      Object.keys(gs).forEach(function (k) { out[k] = (out[k] || 0) + gs[k]; });
+    });
+    return out;
+  }
+
+  function say(msg) { logLines.push(msg); if (logLines.length > 40) logLines.shift(); }
+
+  function gainXp(skill, amount) {
+    var sk = S.skills[skill];
+    var mult = CLASSES[S.cls].bonus[skill] || 1;
+    amount = Math.max(1, Math.round(amount * mult));
+    sk.xp += amount;
+    var before = charLevel(S);
+    while (sk.xp >= xpNeeded(sk.lv)) {
+      sk.xp -= xpNeeded(sk.lv);
+      sk.lv++;
+      say("★ " + skill + " reached level " + sk.lv + "!");
+    }
+    if (charLevel(S) > before) {
+      var st = stats(S);
+      S.hp = st.hp; S.mp = st.mp;
+      say("★★ " + CLASSES[S.cls].name + " reached level " + charLevel(S) + "!");
+    }
+    return amount;
+  }
+  function addMat(k, n) { S.mats[k] = (S.mats[k] || 0) + n; }
+
+  // ---------- activities ----------
+  function farm() {
+    var lv = S.skills.farming.lv;
+    var n = rnd(1, 2 + Math.floor(lv / 3));
+    var herb = Math.random() < 0.4;
+    addMat(herb ? "herb" : "wheat", n);
+    say("Farmed " + n + " " + MATS[herb ? "herb" : "wheat"] + " (+" + gainXp("farming", 6 + lv) + " farming xp).");
+  }
+  function gather() {
+    var lv = S.skills.gathering.lv;
+    var roll = Math.random();
+    var k = roll < 0.45 ? "wood" : roll < 0.9 || lv < 3 ? "ore" : "crystal";
+    var n = rnd(1, 2 + Math.floor(lv / 4));
+    addMat(k, n);
+    say("Gathered " + n + " " + MATS[k] + " (+" + gainXp("gathering", 6 + lv) + " gathering xp).");
+  }
+  function hunt() {
+    var lv = S.skills.hunting.lv;
+    var st = stats(S);
+    if (Math.random() < 0.2 + 0.4 * (1 - Math.min(1, st.spd / (st.spd + 12 + lv)))) {
+      var dmg = Math.max(1, rnd(2, 5 + lv) - Math.floor(st.def / 2));
+      S.hp = Math.max(1, S.hp - dmg);
+      say("The prey fought back! -" + dmg + " HP.");
+    }
+    var n = rnd(1, 2);
+    addMat("meat", n);
+    var hide = Math.random() < 0.6;
+    if (hide) addMat("hide", 1);
+    say("Hunted " + n + " Meat" + (hide ? " and 1 Hide" : "") + " (+" + gainXp("hunting", 8 + lv) + " hunting xp).");
+  }
+  function eat() {
+    if (!S.mats.meat && !S.mats.wheat) return say("Nothing to eat.");
+    var st = stats(S);
+    var useMeat = S.mats.meat > 0;
+    S.mats[useMeat ? "meat" : "wheat"]--;
+    var heal = useMeat ? 25 : 10;
+    S.hp = Math.min(st.hp, S.hp + heal);
+    S.mp = Math.min(st.mp, S.mp + Math.floor(heal / 3));
+    say("Ate " + MATS[useMeat ? "meat" : "wheat"] + ": +" + heal + " HP.");
+  }
+  function craft(rc) {
+    if (S.skills.crafting.lv < rc.lv) return;
+    var ok = Object.keys(rc.cost).every(function (k) { return (S.mats[k] || 0) >= rc.cost[k]; });
+    if (!ok) return say("Not enough materials.");
+    Object.keys(rc.cost).forEach(function (k) { S.mats[k] -= rc.cost[k]; });
+    var lv = S.skills.crafting.lv;
+    var roll = Math.random() * 100 + lv * 3;
+    var r = roll > 125 ? 3 : roll > 100 ? 2 : roll > 70 ? 1 : 0;
+    S.bag.push({ t: rc.id, r: r, id: S.uid++ });
+    say("Crafted " + RARITY[r] + " " + GEAR[rc.id].n + " (+" + gainXp("crafting", 10 + rc.lv * 4) + " crafting xp).");
+  }
+
+  // ---------- battle ----------
+  function pickMonster() {
+    var lv = charLevel(S);
+    var pool = MONSTERS.filter(function (m) { return m.lv <= lv + 2; });
+    var m = pool[rnd(Math.max(0, pool.length - 3), pool.length - 1)];
+    var scale = 1 + 0.05 * S.skills.fighting.lv;
+    return { def: m, hp: Math.floor(m.hp * scale), max: Math.floor(m.hp * scale), atk: Math.floor(m.atk * scale), arm: m.def, stun: false };
+  }
+  function startBattle() {
+    battle = { foe: pickMonster(), guard: false, over: false };
+    battle.log = ["A wild " + battle.foe.def.n + " appears!"];
+    render();
+  }
+  function foeHit(raw) { return Math.max(1, raw - battle.foe.arm); }
+  function playerAct(kind) {
+    var st = stats(S), cl = CLASSES[S.cls], f = battle.foe, b = battle;
+    var out = [];
+    b.guard = false;
+    if (kind === "attack") {
+      var crit = Math.random() < 0.08 + st.spd / 120;
+      var dmg = foeHit(Math.round((st.atk + st.mag * 0.3) * rnd(90, 110) / 100 * (crit ? 1.8 : 1)));
+      f.hp -= dmg; out.push((crit ? "Critical! " : "") + "You hit for " + dmg + ".");
+    } else if (kind === "ability") {
+      if (S.mp < cl.ability.cost) return;
+      S.mp -= cl.ability.cost;
+      var a = S.cls, d;
+      if (a === "knight") { d = foeHit(Math.round(st.atk * 1.3)); f.hp -= d; f.stun = true; out.push("Shield Bash! " + d + " damage, foe stunned."); }
+      else if (a === "wizard") { d = foeHit(Math.round(st.mag * 2.3)); f.hp -= d; out.push("Fireball! " + d + " damage."); }
+      else if (a === "assassin") { d = foeHit(Math.round(st.atk * 2.6)); f.hp -= d; out.push("Backstab! Critical for " + d + "."); }
+      else if (a === "ranger") { d = 0; for (var i = 0; i < 3; i++) d += foeHit(Math.round(st.atk * 0.9)); f.hp -= d; out.push("Multishot! " + d + " damage."); }
+      else { d = foeHit(Math.round(st.mag * 1.6)); f.hp -= d; var h = Math.floor(d / 2); S.hp = Math.min(st.hp, S.hp + h); out.push("Holy Smite! " + d + " damage, healed " + h + "."); }
+    } else if (kind === "guard") {
+      b.guard = true; out.push("You brace for impact.");
+    } else if (kind === "flee") {
+      if (Math.random() < 0.4 + st.spd / 40) { say("You escaped."); battle = null; save(); return render(); }
+      out.push("Couldn't escape!");
+    }
+    if (f.hp <= 0) return winBattle(out);
+    if (f.stun) { f.stun = false; out.push(f.def.n + " is stunned."); }
+    else {
+      var hit = Math.max(1, Math.round(f.atk * rnd(85, 115) / 100) - st.def);
+      if (b.guard) hit = Math.ceil(hit / 2);
+      S.hp -= hit; out.push(f.def.n + " hits you for " + hit + ".");
+    }
+    b.log = out;
+    if (S.hp <= 0) {
+      S.hp = Math.max(1, Math.floor(st.hp / 2));
+      S.mp = Math.floor(st.mp / 2);
+      say("You were defeated and woke up at half health.");
+      battle = null;
+    }
+    save(); render();
+  }
+  function winBattle(out) {
+    var f = battle.foe.def;
+    var xp = gainXp("fighting", 8 + f.lv * 5);
+    out.push("Victory! +" + xp + " fighting xp.");
+    Object.keys(f.drops).forEach(function (k) {
+      var chance = f.drops[k], n = Math.floor(chance) + (Math.random() < chance % 1 ? 1 : 0);
+      if (n) { addMat(k, n); out.push("Loot: " + n + " " + MATS[k] + "."); }
+    });
+    if (Math.random() < 0.12) {
+      var keys = Object.keys(GEAR);
+      var t = keys[rnd(0, keys.length - 1)];
+      var r = Math.random() < 0.1 ? 3 : Math.random() < 0.3 ? 2 : Math.random() < 0.5 ? 1 : 0;
+      S.bag.push({ t: t, r: r, id: S.uid++ });
+      out.push("Rare drop: " + RARITY[r] + " " + GEAR[t].n + "!");
+    }
+    S.kills++;
+    out.forEach(say);
+    battle = null; save(); render();
+  }
+
+  // ---------- gear ----------
+  function equip(item) {
+    var slot = GEAR[item.t].slot;
+    var old = S.eq[slot];
+    S.bag = S.bag.filter(function (i) { return i.id !== item.id; });
+    if (old) S.bag.push(old);
+    S.eq[slot] = item;
+    clampVitals(); save(); render();
+  }
+  function unequip(slot) {
+    if (!S.eq[slot]) return;
+    S.bag.push(S.eq[slot]);
+    delete S.eq[slot];
+    clampVitals(); save(); render();
+  }
+  function clampVitals() { var st = stats(S); S.hp = Math.min(S.hp, st.hp); S.mp = Math.min(S.mp, st.mp); }
+  function gearLabel(item) { return RARITY[item.r][0].toUpperCase() + RARITY[item.r].slice(1) + " " + GEAR[item.t].n; }
+  function statText(o) { return Object.keys(o).map(function (k) { return "+" + o[k] + " " + k.toUpperCase(); }).join(" "); }
+  function gearBtn(item, onclick, prefix) {
+    return el("button", { type: "button", class: "hr-item r-" + RARITY[item.r], onclick: onclick, "aria-label": (prefix || "") + gearLabel(item) + " " + statText(gearStats(item)) },
+      [gearLabel(item), el("small", { text: statText(gearStats(item)) })]);
+  }
+
+  // ---------- views ----------
+  function bar(cls, val, max, label) {
+    var b = el("div", { class: "hr-bar " + cls, role: "img", "aria-label": label + " " + val + " of " + max });
+    b.appendChild(el("span", { style: "width:" + Math.max(0, Math.min(100, val / max * 100)) + "%" }));
+    b.appendChild(el("b", { text: label + " " + Math.max(0, Math.floor(val)) + "/" + max }));
+    return b;
+  }
+
+  function viewPicker() {
+    var wrap = el("div", { class: "hr-box" }, [el("h2", { text: "Choose your hero" }), el("p", { class: "muted", text: "Your hero is saved in this browser. Every class can do everything; classes just have different strengths." })]);
+    var grid = el("div", { class: "hr-picker" });
+    Object.keys(CLASSES).forEach(function (id) {
+      var cl = CLASSES[id];
+      var cv = el("canvas", { "aria-hidden": "true" });
+      drawHero(cv, id, 96);
+      grid.appendChild(el("div", { class: "hr-box hr-card" }, [
+        cv, el("h3", { text: cl.name }), el("p", { text: cl.blurb }),
+        el("p", { class: "muted", text: cl.ability.name + ": " + cl.ability.desc }),
+        el("button", { type: "button", onclick: function () { S = newSave(id); say("Welcome, " + cl.name + "!"); save(); render(); } }, ["Play " + cl.name])
+      ]));
+    });
+    wrap.appendChild(grid);
+    return wrap;
+  }
+
+  function viewSheet() {
+    var cl = CLASSES[S.cls], st = stats(S);
+    var cv = el("canvas", { "aria-hidden": "true" });
+    drawHero(cv, S.cls, 128);
+    var lv = charLevel(S);
+    var dl = el("dl", { class: "hr-stats" });
+    [["HP", st.hp], ["MP", st.mp], ["ATK", st.atk], ["DEF", st.def], ["MAG", st.mag], ["SPD", st.spd]].forEach(function (p) {
+      dl.appendChild(el("dt", { text: p[0] })); dl.appendChild(el("dd", { text: String(p[1]) }));
+    });
+    var left = el("div", { class: "hr-box" }, [
+      el("h2", { text: cl.name + " · Level " + lv }),
+      el("div", { class: "hr-portrait" }, [cv, el("div", { style: "flex:1" }, [bar("hp", S.hp, st.hp, "HP"), bar("mp", S.mp, st.mp, "MP"), el("p", { class: "muted", text: cl.ability.name + " (" + cl.ability.cost + " MP): " + cl.ability.desc })])]),
+      dl,
+      el("h3", { text: "Skills", style: "margin-top:.75rem" })
+    ]);
+    SKILLS.forEach(function (k) {
+      var sk = S.skills[k], bn = cl.bonus[k];
+      left.appendChild(bar("xp", sk.xp, xpNeeded(sk.lv), k[0].toUpperCase() + k.slice(1) + " Lv " + sk.lv + (bn ? " (x" + bn + ")" : "")));
+    });
+
+    var slots = el("div", { class: "hr-slots" });
+    SLOTS.forEach(function (slot) {
+      var it = S.eq[slot];
+      if (it) slots.appendChild(gearBtn(it, function () { unequip(slot); }, "Unequip "));
+      else slots.appendChild(el("button", { type: "button", class: "hr-slot", disabled: true }, [slot[0].toUpperCase() + slot.slice(1), el("small", { text: "empty" })]));
+    });
+    var inv = el("div", { class: "hr-inv" });
+    S.bag.forEach(function (it) { inv.appendChild(gearBtn(it, function () { equip(it); }, "Equip ")); });
+    if (!S.bag.length) inv.appendChild(el("p", { class: "muted", text: "Backpack empty. Craft or loot gear to swap." }));
+    var mats = el("p", { class: "hr-mats" });
+    Object.keys(MATS).forEach(function (k) { mats.appendChild(el("span", { text: MATS[k] + ": " + (S.mats[k] || 0) })); });
+
+    var right = el("div", { class: "hr-box" }, [
+      el("h2", { text: "Equipment" }), slots,
+      el("h3", { text: "Backpack (click to equip)", style: "margin-top:.75rem" }), inv,
+      el("h3", { text: "Materials", style: "margin-top:.75rem" }), mats
+    ]);
+    return el("div", { class: "hr-sheet" }, [left, right]);
+  }
+
+  function actionBox(title, text, label, fn, extra) {
+    return el("div", { class: "hr-box" }, [el("h3", { text: title }), el("p", { class: "muted", text: text }), el("button", { type: "button", onclick: function () { fn(); save(); render(); } }, [label]), extra]);
+  }
+
+  function viewActions() {
+    var g = el("div", { class: "hr-actions" });
+    g.appendChild(actionBox("Farm", "Grow wheat and herbs.", "Tend the fields", farm));
+    g.appendChild(actionBox("Gather", "Wood, iron ore, and crystals (level 3+).", "Go gathering", gather));
+    g.appendChild(actionBox("Hunt", "Meat and hides. Risky if you are slow.", "Go hunting", hunt));
+    g.appendChild(actionBox("Fight", "Turn-based battle with monsters. Better loot deeper in.", "Seek a monster", startBattle));
+    g.appendChild(actionBox("Rest & eat", "Eat Meat (25 HP) or Wheat (10 HP).", "Eat", eat));
+    g.appendChild(actionBox("Sleep", "Fully restore HP and MP.", "Sleep", function () { var st = stats(S); S.hp = st.hp; S.mp = st.mp; say("You slept and feel great."); }));
+    return g;
+  }
+
+  function viewCraft() {
+    var g = el("div", { class: "hr-actions" });
+    var lv = S.skills.crafting.lv;
+    RECIPES.forEach(function (rc) {
+      var gear = GEAR[rc.id];
+      var cost = Object.keys(rc.cost).map(function (k) { return rc.cost[k] + " " + MATS[k]; }).join(", ");
+      var can = lv >= rc.lv && Object.keys(rc.cost).every(function (k) { return (S.mats[k] || 0) >= rc.cost[k]; });
+      g.appendChild(el("div", { class: "hr-box" }, [
+        el("h3", { text: gear.n }), el("p", { class: "muted", text: gear.slot + " · " + statText(gear.s) }),
+        el("p", { class: "muted", text: "Needs crafting Lv " + rc.lv + ": " + cost }),
+        el("button", { type: "button", disabled: !can, onclick: function () { craft(rc); save(); render(); } }, ["Craft"])
+      ]));
+    });
+    return g;
+  }
+
+  function viewBattle() {
+    var b = battle, st = stats(S), f = b.foe, cl = CLASSES[S.cls];
+    var pc = el("canvas", { "aria-hidden": "true" }), mc = el("canvas", { "aria-hidden": "true" });
+    drawHero(pc, S.cls, 128); drawMonster(mc, f.def);
+    var cmds = el("div", { class: "hr-cmds" }, [
+      el("button", { type: "button", onclick: function () { playerAct("attack"); } }, ["Attack"]),
+      el("button", { type: "button", disabled: S.mp < cl.ability.cost, onclick: function () { playerAct("ability"); } }, [cl.ability.name + " (" + cl.ability.cost + " MP)"]),
+      el("button", { type: "button", onclick: function () { playerAct("guard"); } }, ["Guard"]),
+      el("button", { type: "button", onclick: function () { playerAct("flee"); } }, ["Flee"])
+    ]);
+    var log = el("div", { "aria-live": "polite" }, b.log.map(function (l) { return el("p", { text: l, style: "margin:.1rem 0" }); }));
+    return el("div", { class: "hr-box hr-battle" }, [
+      el("h2", { text: "Battle: " + f.def.n + " (Lv " + f.def.lv + ")" }),
+      el("div", { class: "hr-arena" }, [el("div", {}, [pc, bar("hp", S.hp, st.hp, "You"), bar("mp", S.mp, st.mp, "MP")]), el("div", {}, [mc, bar("hp", f.hp, f.max, f.def.n)])]),
+      log, cmds
+    ]);
+  }
+
+  function render() {
+    app.textContent = "";
+    if (!S) { app.appendChild(viewPicker()); return; }
+    if (battle) { app.appendChild(viewBattle()); return; }
+    var top = el("div", { class: "hr-top" });
+    var tabs = el("div", { class: "hr-tabs", role: "group", "aria-label": "Game sections" });
+    [["sheet", "Character"], ["actions", "Activities"], ["craft", "Crafting"]].forEach(function (t) {
+      tabs.appendChild(el("button", { type: "button", "aria-pressed": String(tab === t[0]), onclick: function () { tab = t[0]; render(); } }, [t[1]]));
+    });
+    top.appendChild(tabs);
+    top.appendChild(el("button", { type: "button", onclick: function () { if (confirm("Delete this hero and start over?")) { localStorage.removeItem(SAVE_KEY); S = null; logLines = []; render(); } } }, ["New hero"]));
+    app.appendChild(top);
+    app.appendChild(tab === "sheet" ? viewSheet() : tab === "craft" ? viewCraft() : viewActions());
+    var log = el("div", { class: "hr-box hr-log", role: "log", "aria-live": "polite" }, logLines.slice(-12).reverse().map(function (l) { return el("p", { text: l }); }));
+    app.appendChild(log);
+  }
+
+  S = load();
+  render();
+})();
