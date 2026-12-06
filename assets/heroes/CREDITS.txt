@@ -3,3 +3,4 @@ All art is CC0 1.0 (public domain); credit is a courtesy.
 - Tiny Dungeon by Kenney (www.kenney.nl): tilemap_packed.png (boots/ring icons). License: License.txt
 - RPG Icon Mega-Pack by DesignClarity, https://github.com/designclarity/rpg-icon-mega-pack (CC0 1.0): boots, greaves and ring icons in assets/heroes/pack/gear/
 - Cleric sprite: merchant_noble_female from the RPG Pixel Pack, recolored to white and gold.
+- World map tilesets, buildings, props, animated water/lava/campfire/coin effects, extra monsters and bosses, and the unique boss gear icons (gear/u_*.png) are from the same JaiGod RPG Pixel Pack and the DesignClarity icon pack (both CC0 1.0).
