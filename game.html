@@ -7,6 +7,7 @@
   <title>Game · Tidal Forge · Evil0ctopus</title>
   <link rel="icon" href="assets/favicon.jpg" type="image/jpeg">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="heroes.css">
   <link rel="stylesheet" href="game.css">
 </head>
 <body>
@@ -41,10 +42,15 @@
     <section class="section" aria-labelledby="game-heading">
       <div class="section-inner">
         <p class="eyebrow">Browser game / no accounts, no backend</p>
-        <h1 id="game-heading">Tidal Forge</h1>
-        <p class="game-lede">Swim the seabed, gather glowing finds, fight what lurks there, and forge better gear. Progress saves in this browser only, and the tide pools keep working while you are away.</p>
+        <h1 id="game-heading">Games</h1>
+        <div class="game-picker" role="group" aria-label="Choose a game">
+          <button type="button" id="pick-tidal" aria-pressed="true">Tidal Forge</button>
+          <button type="button" id="pick-heroes" aria-pressed="false">Heroes of the Reef</button>
+        </div>
 
-        <p class="note"><a href="heroes.html"><b>New: Heroes of the Reef</b></a> — pick a Knight, Wizard, Assassin, Ranger or Cleric and farm, hunt, fight, gather and craft.</p>
+        <div id="tidal-panel">
+        <h2>Tidal Forge</h2>
+        <p class="game-lede">Swim the seabed, gather glowing finds, fight what lurks there, and forge better gear. Progress saves in this browser only, and the tide pools keep working while you are away.</p>
 
         <div class="ff-window" id="ff" tabindex="0" role="application" aria-label="Tidal Forge game window">
           <canvas id="screen" width="960" height="576" aria-hidden="true"></canvas>
@@ -86,6 +92,12 @@
           <button type="button" data-dir="right" aria-label="Swim right">▶</button>
         </div>
         <p class="note">Click the window, then swim with the arrow keys or WASD. Walk onto glowing finds to gather, touch foes to fight, step on the 🌀 portal to travel. M or Esc opens the menu.</p>
+        </div>
+
+        <div id="heroes-panel" hidden>
+          <p class="note">Pick a class, then farm, hunt, fight, gather and craft. <a href="heroes.html">Open full page</a></p>
+          <iframe id="heroes-frame" title="Heroes of the Reef" data-src="heroes.html?embed=1" loading="lazy"></iframe>
+        </div>
       </div>
     </section>
   </main>
@@ -99,6 +111,21 @@
   </footer>
 
   <script src="game.js"></script>
+  <script>
+    (function () {
+      var t = document.getElementById("pick-tidal"), h = document.getElementById("pick-heroes");
+      var tp = document.getElementById("tidal-panel"), hp = document.getElementById("heroes-panel"), fr = document.getElementById("heroes-frame");
+      function show(heroes) {
+        tp.hidden = heroes; hp.hidden = !heroes;
+        t.setAttribute("aria-pressed", String(!heroes)); h.setAttribute("aria-pressed", String(heroes));
+        if (heroes && !fr.src) fr.src = fr.dataset.src;
+        history.replaceState(null, "", heroes ? "#heroes" : "#tidal");
+      }
+      t.onclick = function () { show(false); };
+      h.onclick = function () { show(true); };
+      if (location.hash === "#heroes") show(true);
+    })();
+  </script>
   <script src="bg-ocean.js" defer></script>
 </body>
 </html>
