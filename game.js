@@ -851,7 +851,7 @@
     var sk = id !== "hero" && COMPANIONS[id].skill;
     if (!sk || mSp(id) < sk.cost) return;
     battle.busy = true;
-    s.pstate[id].sp -= sk.cost;
+    s.pstate[id].sp = mSp(id) - sk.cost;
     if (sk.kind === "strike") {
       strikeEnemy(id, Math.max(1, Math.floor(mAtk(id) * sk.mult) + rnd(-2, 2)), "unleashes " + sk.name + " on");
     } else if (sk.kind === "heal") {
@@ -964,7 +964,7 @@
       return list;
     }
     var opts = [{ label: "Fight", fn: attack }];
-    if (id !== "hero") {
+    if (id && id !== "hero") {
       var sk = COMPANIONS[id].skill;
       opts.push({ label: sk.name + " (" + sk.cost + " SP)", fn: useSkill, disabled: mSp(id) < sk.cost });
     }
