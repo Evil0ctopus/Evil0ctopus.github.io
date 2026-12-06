@@ -287,11 +287,26 @@
     say("Crafted " + RARITY[r] + " " + GEAR[rc.id].n + " (+" + gainXp("crafting", 10 + rc.lv * 4) + " crafting xp).");
   }
 
+  // ---------- world map ----------
+  var LOCATIONS = [
+    { id: "forest", n: "Whispering Forest", lv: 1, foes: ["slime"], boss: "boss_slime_king" },
+    { id: "village", n: "Goblin Camp", lv: 2, foes: ["goblin", "slime"], boss: null },
+    { id: "snow", n: "Frostpeak", lv: 4, foes: ["wolf"], boss: "boss_frost_wyrm" },
+    { id: "dungeon", n: "Bone Crypt", lv: 6, foes: ["skeleton"], boss: "boss_lich_king" },
+    { id: "ruins", n: "Sunken Ruins", lv: 8, foes: ["goblin", "drake"], boss: "boss_stone_golem" },
+    { id: "swamp", n: "Shadow Marsh", lv: 12, foes: ["skeleton", "wolf"], boss: "boss_shadow_lord" },
+    { id: "castle", n: "Dragon Keep", lv: 15, foes: ["drake", "skeleton"], boss: "boss_elder_dragon" }
+  ];
+  function here() {
+    for (var i = 0; i < LOCATIONS.length; i++) if (LOCATIONS[i].id === S.loc) return LOCATIONS[i];
+    return LOCATIONS[0];
+  }
+
   // ---------- battle ----------
   function pickMonster() {
     var lv = charLevel(S);
-    var pool = MONSTERS.filter(function (m) { return m.lv <= lv + 2; });
-    var m = pool[rnd(Math.max(0, pool.length - 3), pool.length - 1)];
+    var names = here().foes;
+    var m = MONSTERS.filter(function (x) { return x.sprite === names[rnd(0, names.length - 1)]; })[0];
     var scale = 1 + 0.05 * S.skills.fighting.lv;
     return { def: m, hp: Math.floor(m.hp * scale), max: Math.floor(m.hp * scale), atk: Math.floor(m.atk * scale), arm: m.def, stun: false };
   }
@@ -470,17 +485,33 @@
 
   function viewActions() {
     var g = el("div", { class: "hr-actions" });
+    g.appendChild(el("p", { class: "muted", text: "You are at: " + here().n + " (change on the Map tab)." }));
     g.appendChild(actionBox("Farm", "Grow wheat and herbs.", "Tend the fields", farm));
     g.appendChild(actionBox("Gather", "Wood, iron ore, and crystals (level 3+).", "Go gathering", gather));
     g.appendChild(actionBox("Hunt", "Meat and hides. Risky if you are slow.", "Go hunting", hunt));
     g.appendChild(actionBox("Fight", "Turn-based battle with monsters. Better loot deeper in.", "Seek a monster", startBattle));
-    BOSSES.forEach(function (bs) {
+    BOSSES.filter(function (bs) { return bs.sprite === here().boss; }).forEach(function (bs) {
       var ok = charLevel(S) >= bs.lv, beaten = S.bosses && S.bosses[bs.sprite];
       g.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: "Boss: " + bs.n }), el("p", { class: "muted", text: "Needs level " + bs.lv + ". Guaranteed rare+ gear." + (beaten ? " Defeated x" + beaten + "." : "") }),
         el("button", { type: "button", disabled: !ok, onclick: function () { startBattle(bs); save(); render(); } }, [ok ? "Challenge" : "Locked"])]));
     });
     g.appendChild(actionBox("Rest & eat", "Eat Meat (25 HP) or Wheat (10 HP).", "Eat", eat));
     g.appendChild(actionBox("Sleep", "Fully restore HP and MP.", "Sleep", function () { var st = stats(S); S.hp = st.hp; S.mp = st.mp; say("You slept and feel great."); }));
+    return g;
+  }
+
+  function viewMap() {
+    var g = el("div", { class: "hr-actions" }), lv = charLevel(S);
+    LOCATIONS.forEach(function (l) {
+      var ok = lv >= l.lv, cur = l.id === here().id;
+      var cv = el("canvas", { "aria-hidden": "true" });
+      var bg = new Image(); bg.src = backdrop(l.id, 7);
+      cv.width = 160; cv.height = 64; cv.style.width = "100%"; cv.style.height = "64px";
+      bg.onload = function () { var c = cv.getContext("2d"); c.imageSmoothingEnabled = false; c.drawImage(bg, 0, 0, 160, 64); };
+      g.appendChild(el("div", { class: "hr-box" }, [cv, el("h3", { text: l.n + (cur ? " (here)" : "") }),
+        el("p", { class: "muted", text: "Level " + l.lv + "+. Foes: " + l.foes.join(", ") + (l.boss ? ". Boss lair." : ".") }),
+        el("button", { type: "button", disabled: !ok || cur, onclick: function () { S.loc = l.id; say("You travel to " + l.n + "."); save(); render(); } }, [cur ? "Here" : ok ? "Travel" : "Locked"])]));
+    });
     return g;
   }
 
@@ -513,7 +544,7 @@
     var log = el("div", { "aria-live": "polite" }, b.log.map(function (l) { return el("p", { text: l, style: "margin:.1rem 0" }); }));
     return el("div", { class: "hr-box hr-battle" }, [
       el("h2", { text: "Battle: " + f.def.n + " (Lv " + f.def.lv + ")" }),
-      el("div", { class: "hr-arena", style: "background-image:url(" + backdrop(BIOME[f.def.sprite] || "forest", b.seed) + ")" }, [el("div", {}, [pc, bar("hp", S.hp, st.hp, "You"), bar("mp", S.mp, st.mp, "MP")]), el("div", {}, [mc, bar("hp", f.hp, f.max, f.def.n)])]),
+      el("div", { class: "hr-arena", style: "background-image:url(" + backdrop(here().id, b.seed) + ")" }, [el("div", {}, [pc, bar("hp", S.hp, st.hp, "You"), bar("mp", S.mp, st.mp, "MP")]), el("div", {}, [mc, bar("hp", f.hp, f.max, f.def.n)])]),
       log, cmds
     ]);
   }
@@ -524,13 +555,13 @@
     if (battle) { app.appendChild(viewBattle()); return; }
     var top = el("div", { class: "hr-top" });
     var tabs = el("div", { class: "hr-tabs", role: "group", "aria-label": "Game sections" });
-    [["sheet", "Character"], ["actions", "Activities"], ["craft", "Crafting"]].forEach(function (t) {
+    [["sheet", "Character"], ["actions", "Activities"], ["craft", "Crafting"], ["map", "World Map"]].forEach(function (t) {
       tabs.appendChild(el("button", { type: "button", "aria-pressed": String(tab === t[0]), onclick: function () { tab = t[0]; render(); } }, [t[1]]));
     });
     top.appendChild(tabs);
     top.appendChild(el("button", { type: "button", onclick: function () { if (confirm("Delete this hero and start over?")) { localStorage.removeItem(SAVE_KEY); S = null; logLines = []; render(); } } }, ["New hero"]));
     app.appendChild(top);
-    app.appendChild(tab === "sheet" ? viewSheet() : tab === "craft" ? viewCraft() : viewActions());
+    app.appendChild(tab === "sheet" ? viewSheet() : tab === "craft" ? viewCraft() : tab === "map" ? viewMap() : viewActions());
     var log = el("div", { class: "hr-box hr-log", role: "log", "aria-live": "polite" }, logLines.slice(-12).reverse().map(function (l) { return el("p", { text: l }); }));
     app.appendChild(log);
   }
