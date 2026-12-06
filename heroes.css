@@ -60,3 +60,17 @@
 .embed .site-header, .embed .site-footer, .embed .skip-link, .embed .eyebrow, .embed h1 { display: none; }
 .embed .section { padding: 0; }
 .embed body { background: transparent; }
+
+.hr-side { position: relative; }
+.hr-pop { position: absolute; left: 50%; top: 0; transform: translateX(-50%); font-weight: bold; pointer-events: none; opacity: 0; text-shadow: 1px 1px 0 #000; }
+.hr-pop.dmg { color: #fde68a; animation: hr-float 0.9s ease-out; }
+.hr-pop.hurt { color: #fca5a5; animation: hr-float 0.9s ease-out 0.5s; }
+@keyframes hr-float { 0% { opacity: 1; top: 20px; } 100% { opacity: 0; top: -20px; } }
+.hr-shake { animation: hr-shake 0.3s 0.5s; }
+@keyframes hr-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .hr-shake, .hr-pop { animation: none !important; } }
+@media (max-width: 720px) {
+  .hr-arena canvas { width: 96px !important; height: 96px !important; }
+  .hr-cmds button, .hr-tabs button { flex: 1 1 45%; min-height: 44px; }
+  #heroes-frame { height: 1500px; }
+}
