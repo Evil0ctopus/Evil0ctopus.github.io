@@ -1,0 +1,3 @@
+All art is CC0 1.0 (public domain); credit is a courtesy.
+- RPG Pixel Pack by Jaineil Rana (JaiGod), https://github.com/JaiGod/rpg-pixel-pack : assets/heroes/pack/ (heroes, monsters, gear). License: pack/LICENSE.txt
+- Tiny Dungeon by Kenney (www.kenney.nl): tilemap_packed.png (boots/ring icons). License: License.txt
