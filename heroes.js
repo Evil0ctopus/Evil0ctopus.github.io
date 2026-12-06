@@ -58,6 +58,14 @@
     { id: "arcstaff", lv: 8, cost: { wood: 6, crystal: 6 } }
   ];
 
+  var BOSSES = [
+    { n: "Slime King", lv: 4, hp: 140, atk: 9, def: 2, sprite: "boss_slime_king", boss: 1, drops: { herb: 4, crystal: 2 } },
+    { n: "Stone Golem", lv: 8, hp: 260, atk: 16, def: 8, sprite: "boss_stone_golem", boss: 1, drops: { ore: 6, crystal: 3 } },
+    { n: "Frost Wyrm", lv: 12, hp: 380, atk: 22, def: 9, sprite: "boss_frost_wyrm", boss: 1, drops: { hide: 5, bone: 4, crystal: 3 } },
+    { n: "Lich King", lv: 16, hp: 500, atk: 30, def: 11, sprite: "boss_lich_king", boss: 1, drops: { bone: 8, crystal: 5 } },
+    { n: "Shadow Lord", lv: 20, hp: 680, atk: 40, def: 14, sprite: "boss_shadow_lord", boss: 1, drops: { hide: 6, crystal: 8 } },
+    { n: "Elder Dragon", lv: 25, hp: 950, atk: 52, def: 18, sprite: "boss_elder_dragon", boss: 1, drops: { bone: 10, hide: 8, crystal: 10 } }
+  ];
   var MONSTERS = [
     { n: "Slime", lv: 1, hp: 22, atk: 4, def: 0, sprite: "slime", drops: { herb: 1, crystal: 0.2 } },
     { n: "Goblin", lv: 3, hp: 40, atk: 7, def: 2, sprite: "goblin", drops: { hide: 1, ore: 0.5 } },
@@ -98,10 +106,11 @@
   var CREATURE_SPRITES = { slime: 1, wolf: 1, drake: 1 };
   var anims = [];
   var fx = {};
-  function drawAnim(canvas, im, kind, size, who) {
-    canvas.width = canvas.height = 32;
+  function drawAnim(canvas, im, kind, size, who, fs) {
+    fs = fs || 32;
+    canvas.width = canvas.height = fs;
     canvas.style.width = canvas.style.height = size + "px";
-    anims.push({ canvas: canvas, im: im, kind: kind, who: who });
+    anims.push({ canvas: canvas, im: im, kind: kind, who: who, fs: fs });
     paint(anims[anims.length - 1], Date.now());
   }
   function paint(a, now) {
@@ -111,8 +120,8 @@
     var r = ROWS[a.kind][state];
     var c = a.canvas.getContext("2d");
     c.imageSmoothingEnabled = false;
-    c.clearRect(0, 0, 32, 32);
-    c.drawImage(a.im, (f % r[1]) * 32, r[0] * 32, 32, 32, 0, 0, 32, 32);
+    c.clearRect(0, 0, a.fs, a.fs);
+    c.drawImage(a.im, (f % r[1]) * a.fs, r[0] * a.fs, a.fs, a.fs, 0, 0, a.fs, a.fs);
   }
   setInterval(function () {
     var now = Date.now();
@@ -120,7 +129,7 @@
     anims.forEach(function (a) { paint(a, now); });
   }, 80);
   function drawHero(canvas, id, size, who) { drawAnim(canvas, img(PACK + "chars/" + id + ".png"), "char", size, who); }
-  function drawMonster(canvas, m) { drawAnim(canvas, img(PACK + "monsters/" + m.sprite + ".png"), CREATURE_SPRITES[m.sprite] ? "creature" : "char", 128, "foe"); }
+  function drawMonster(canvas, m) { drawAnim(canvas, img(PACK + "monsters/" + m.sprite + ".png"), m.boss || CREATURE_SPRITES[m.sprite] ? "creature" : "char", m.boss ? 160 : 128, "foe", m.boss ? 64 : 32); }
   function gearIcon(type) {
     var cv = el("canvas", { class: "hr-icon", "aria-hidden": "true" });
     if (GEAR_IMG.indexOf(type) >= 0) drawImg(cv, img(PACK + "gear/" + type + ".png"), 32);
@@ -272,9 +281,14 @@
     var scale = 1 + 0.05 * S.skills.fighting.lv;
     return { def: m, hp: Math.floor(m.hp * scale), max: Math.floor(m.hp * scale), atk: Math.floor(m.atk * scale), arm: m.def, stun: false };
   }
-  function startBattle() {
-    battle = { foe: pickMonster(), guard: false, over: false };
-    battle.log = ["A wild " + battle.foe.def.n + " appears!"];
+  function startBattle(boss) {
+    var foe = pickMonster();
+    if (boss) {
+      var scale = 1 + 0.03 * S.skills.fighting.lv;
+      foe = { def: boss, hp: Math.floor(boss.hp * scale), max: Math.floor(boss.hp * scale), atk: Math.floor(boss.atk * scale), arm: boss.def, stun: false };
+    }
+    battle = { foe: foe, guard: false, over: false };
+    battle.log = [boss ? "The " + boss.n + " blocks your path!" : "A wild " + battle.foe.def.n + " appears!"];
     render();
   }
   function foeHit(raw) { return Math.max(1, raw - battle.foe.arm); }
@@ -331,7 +345,12 @@
       var chance = f.drops[k], n = Math.floor(chance) + (Math.random() < chance % 1 ? 1 : 0);
       if (n) { addMat(k, n); out.push("Loot: " + n + " " + MATS[k] + "."); }
     });
-    if (Math.random() < 0.12) {
+    if (f.boss) {
+      var bk = Object.keys(GEAR), bt = bk[rnd(0, bk.length - 1)], br = Math.random() < 0.35 ? 3 : 2;
+      S.bag.push({ t: bt, r: br, id: S.uid++ });
+      out.push("Boss trophy: " + RARITY[br] + " " + GEAR[bt].n + "!");
+      S.bosses = S.bosses || {}; S.bosses[f.sprite] = (S.bosses[f.sprite] || 0) + 1;
+    } else if (Math.random() < 0.12) {
       var keys = Object.keys(GEAR);
       var t = keys[rnd(0, keys.length - 1)];
       var r = Math.random() < 0.1 ? 3 : Math.random() < 0.3 ? 2 : Math.random() < 0.5 ? 1 : 0;
@@ -441,6 +460,11 @@
     g.appendChild(actionBox("Gather", "Wood, iron ore, and crystals (level 3+).", "Go gathering", gather));
     g.appendChild(actionBox("Hunt", "Meat and hides. Risky if you are slow.", "Go hunting", hunt));
     g.appendChild(actionBox("Fight", "Turn-based battle with monsters. Better loot deeper in.", "Seek a monster", startBattle));
+    BOSSES.forEach(function (bs) {
+      var ok = charLevel(S) >= bs.lv, beaten = S.bosses && S.bosses[bs.sprite];
+      g.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: "Boss: " + bs.n }), el("p", { class: "muted", text: "Needs level " + bs.lv + ". Guaranteed rare+ gear." + (beaten ? " Defeated x" + beaten + "." : "") }),
+        el("button", { type: "button", disabled: !ok, onclick: function () { startBattle(bs); save(); render(); } }, [ok ? "Challenge" : "Locked"])]));
+    });
     g.appendChild(actionBox("Rest & eat", "Eat Meat (25 HP) or Wheat (10 HP).", "Eat", eat));
     g.appendChild(actionBox("Sleep", "Fully restore HP and MP.", "Sleep", function () { var st = stats(S); S.hp = st.hp; S.mp = st.mp; say("You slept and feel great."); }));
     return g;
@@ -498,7 +522,7 @@
   }
 
   var assets = ["tilemap"].concat(Object.keys(CLASSES).map(function (k) { return PACK + "chars/" + k + ".png"; }));
-  MONSTERS.forEach(function (m) { assets.push(PACK + "monsters/" + m.sprite + ".png"); });
+  MONSTERS.concat(BOSSES).forEach(function (m) { assets.push(PACK + "monsters/" + m.sprite + ".png"); });
   GEAR_IMG.forEach(function (g) { assets.push(PACK + "gear/" + g + ".png"); });
   var pending = assets.length;
   function ready() { if (--pending === 0) { S = load(); render(); } }
