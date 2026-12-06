@@ -14,7 +14,7 @@
     kelp: ["🌿", "Kelp"], shell: ["🐚", "Shell"], coral: ["🪸", "Coral"], pearl: ["⚫", "Black pearl"],
     scale: ["🐟", "Fish scale"], fang: ["🦷", "Eel fang"], ink: ["🧪", "Ink vial"], trident: ["🔱", "Trident shard"],
     timber: ["🪵", "Driftwood"], brass: ["⚙️", "Brass cog"], glowcap: ["🍄", "Glowcap"], abyssite: ["💎", "Abyssite"],
-    trophy: ["🏆", "Boss trophy"], potion: ["🍶", "Tide tonic"], bigpotion: ["🧴", "Deep tonic"]
+    trophy: ["🏆", "Boss trophy"], net: ["🕸️", "Coral net"], potion: ["🍶", "Tide tonic"], bigpotion: ["🧴", "Deep tonic"]
   };
 
   var ZONES = [
@@ -182,11 +182,12 @@
   ];
 
   var SELL = { kelp: 2, shell: 3, coral: 5, pearl: 12, scale: 4, fang: 8, ink: 10, trident: 25, timber: 5, brass: 10, glowcap: 12, abyssite: 35, trophy: 60 };
-  var BUY = { potion: 20, bigpotion: 90 };
+  var BUY = { potion: 20, bigpotion: 90, net: 40 };
 
   var RECIPES = [
     { id: "potion", name: "Tide tonic", desc: "Heal 40 HP when used.", cost: { kelp: 3, shell: 1 }, kind: "consumable", heal: 40 },
     { id: "bigpotion", name: "Deep tonic", desc: "Heal 120 HP when used.", cost: { glowcap: 3, ink: 1, kelp: 2 }, kind: "consumable", heal: 120 },
+    { id: "net", name: "Coral net", desc: "Throw in battle to capture a weakened foe as a summon.", cost: { kelp: 3, coral: 1 }, kind: "consumable" },
     { id: "shellblade", name: "Shell blade", desc: "Weapon, +4 attack.", cost: { shell: 4, coral: 1 }, kind: "weapon", atk: 4 },
     { id: "fangspear", name: "Fang spear", desc: "Weapon, +9 attack. Spark element, may poison.", cost: { fang: 3, coral: 3, kelp: 2 }, kind: "weapon", atk: 9, el: "spark", poison: 0.3 },
     { id: "tridentblade", name: "Abyssal trident", desc: "Weapon, +18 attack. Spark element.", cost: { trident: 2, pearl: 2, ink: 2 }, kind: "weapon", atk: 18, el: "spark" },
@@ -210,6 +211,8 @@
     { id: "boss-5", name: "Tyrant of the deep", desc: "Defeat every boss.", test: function (s) { return s.stats.bossIds.length >= ZONES.filter(function (z) { return z.boss; }).length; } },
     { id: "tide", name: "Tide restored", desc: "Finish the story.", test: function (s) { return !!s.story.ended; } },
     { id: "temper-5", name: "Master smith", desc: "Temper any gear to +5.", test: function (s) { return Object.keys(s.up).some(function (k) { return s.up[k] >= 5; }); } },
+    { id: "tame-1", name: "Tamer", desc: "Capture a creature.", test: function (s) { return Object.keys(s.tamed).length >= 1; } },
+    { id: "tame-all", name: "Menagerie", desc: "Capture every creature species.", test: function (s) { return Object.keys(s.tamed).length >= species().length; } },
     { id: "craft-5", name: "Tinkerer", desc: "Craft 5 things.", test: function (s) { return s.stats.crafted >= 5; } },
     { id: "level-10", name: "Seasoned", desc: "Reach level 10.", test: function (s) { return s.level >= 10 || s.stats.bestLevel >= 10; } },
     { id: "rich", name: "Pearl baron", desc: "Hold 1000 pearls.", test: function (s) { return s.gold >= 1000; } },
@@ -229,13 +232,13 @@
   var UP_MATS = { weapon: ["coral", "pearl", "abyssite"], armor: ["scale", "pearl", "abyssite"], charm: ["shell", "glowcap", "abyssite"] };
   var SLOTS = [["weapon", "Weapon"], ["armor", "Armor"], ["charm", "Charm"]];
 
-  var TABS = [["items", "Items"], ["forge", "Forge"], ["status", "Status"], ["party", "Party"], ["quests", "Quests"],
+  var TABS = [["items", "Items"], ["forge", "Forge"], ["status", "Status"], ["party", "Party"], ["creatures", "Creatures"], ["quests", "Quests"],
     ["shop", "Shop"], ["travel", "Travel"], ["rebirth", "Rebirth"], ["options", "Options"]];
 
   function fresh() {
     return {
       level: 1, xp: 0, hp: 50, gold: 0, inv: {}, weapon: null, armor: null, zone: "hollow", log: [], story: { ch: 0, state: "new", prog: 0, chests: {}, ended: false, intro: false },
-      shards: 0, ach: {}, mute: false, last: Date.now(), party: [], pstate: {}, charm: null, limit: 0, up: { weapon: 0, armor: 0, charm: 0 },
+      shards: 0, ach: {}, mute: false, last: Date.now(), party: [], pstate: {}, charm: null, limit: 0, tamed: {}, summon: null, up: { weapon: 0, armor: 0, charm: 0 },
       stats: { gathered: 0, kills: 0, bosses: 0, bossIds: [], crafted: 0, bestLevel: 1 }
     };
   }
@@ -297,7 +300,14 @@
 
   function recipe(id) { return RECIPES.find(function (r) { return r.id === id; }); }
   function zone() { return ZONES.find(function (z) { return z.id === s.zone; }); }
-  function bonus() { return 1 + 0.1 * s.shards; }
+  function bonus() { return 1 + 0.1 * s.shards + 0.01 * Object.keys(s.tamed).length; }
+  function species() {
+    var out = [];
+    ZONES.forEach(function (z) { z.foes.forEach(function (f) { out.push(f); }); });
+    return out;
+  }
+  function speciesByName(n) { return species().find(function (f) { return f.name === n; }); }
+  function creatureMult(c) { return 1.6 + 0.3 * c.lv; }
   function maxHp() { return 40 + s.level * 10 + gearHp(); }
   function gear(slot) { return s[slot] ? recipe(s[slot]) : null; }
   function upLv(slot) { return s.up[slot] || 0; }
@@ -790,7 +800,7 @@
     enemy = { def: def, hp: max, max: max, boss: isBoss, ref: ref, weak: fx0.weak || null, inflict: fx0.inflict || null, status: { poison: 0, stun: 0 } };
     mode = "battle";
     battle = { cmd: 0, sub: null, busy: false, over: false, hitT: 0, hurtT: 0, hurtId: "hero", started: now(), last: now(),
-      ready: null, gauge: { foe: 20 }, pois: {}, guard: false };
+      ready: null, gauge: { foe: 20 }, pois: {}, guard: false, summoned: false };
     members().forEach(function (id) { battle.gauge[id] = rnd(10, 45); });
     menuOpen = false;
     keys = {};
@@ -946,6 +956,52 @@
     }
   }
 
+  function summonLevelUp(name) {
+    var c = s.tamed[name];
+    c.use++;
+    if (c.lv < 5 && c.use >= c.lv * 3) { c.lv++; c.use = 0; log(name + " grew to level " + c.lv + "!", "info"); }
+  }
+
+  function useSummon() {
+    if (!enemy || battle.busy || battle.over || curActor() !== "hero" || battle.summoned || !s.summon || !s.tamed[s.summon]) return;
+    battle.busy = true;
+    battle.summoned = true;
+    var name = s.summon, c = s.tamed[name];
+    var st = c.lv >= 3 ? { k: "stun", p: 0.3, n: 1 } : null;
+    addFx(speciesByName(name).icon, "#fff", 400, 100, "screen");
+    summonLevelUp(name);
+    hitEnemy("hero", Math.floor(mAtk("hero") * creatureMult(c)), (FOE_FX[name] || {}).weak || null, "calls " + name + " to strike", st);
+  }
+
+  function useNet() {
+    if (!enemy || battle.busy || battle.over || curActor() !== "hero" || (s.inv.net || 0) < 1) return;
+    if (enemy.boss) { log("Bosses cannot be netted.", "info"); return; }
+    battle.busy = true;
+    s.inv.net--;
+    var chance = clamp(0.2 + 0.6 * (1 - enemy.hp / enemy.max) + (enemy.status.stun > 0 ? 0.2 : 0), 0.05, 0.95);
+    if (Math.random() >= chance) {
+      log("The " + enemy.def.name + " slips out of the net!", "bad");
+      SFX.hurt();
+      nextActor();
+      return;
+    }
+    var name = enemy.def.name;
+    var fresh = !s.tamed[name];
+    if (fresh) s.tamed[name] = { lv: 1, use: 0 };
+    else summonLevelUp(name);
+    if (!s.summon) s.summon = name;
+    log((fresh ? "Captured the " + name + "! It is now a summon." : "Caught another " + name + ", and it grows stronger."), "good");
+    SFX.win();
+    s.stats.kills++;
+    storyKill(false);
+    battle.over = true;
+    battle.ready = null;
+    checkAchievements();
+    save();
+    render();
+    setTimeout(function () { endBattle("won"); }, 1100);
+  }
+
   function useLimit() {
     if (!enemy || battle.busy || battle.over || curActor() !== "hero" || s.limit < 100) return;
     battle.busy = true;
@@ -1072,6 +1128,8 @@
       var sk = COMPANIONS[id].skill;
       opts.push({ label: sk.name + " (" + sk.cost + " SP)", fn: useSkill, disabled: mSp(id) < sk.cost });
     }
+    if (id === "hero" && s.summon && s.tamed[s.summon] && !battle.summoned) opts.push({ label: "Summon: " + speciesByName(s.summon).icon + " " + s.summon, fn: useSummon });
+    if (id === "hero" && (s.inv.net || 0) > 0 && !enemy.boss) opts.push({ label: "🕸️ Net ×" + s.inv.net + " (" + Math.round(100 * clamp(0.2 + 0.6 * (1 - enemy.hp / enemy.max) + (enemy.status.stun > 0 ? 0.2 : 0), 0.05, 0.95)) + "%)", fn: useNet });
     opts.push({ label: "Item", fn: function () { battle.sub = "items"; battle.cmd = 0; render(); } });
     opts.push({ label: "Run", fn: flee });
     return opts;
@@ -1139,7 +1197,7 @@
     if (!window.confirm("Rebirth? You reset level, gear, items and pearls, and gain " + gain +
       " Tide shard" + (gain > 1 ? "s" : "") + " (+" + gain * 10 + "% attack and XP forever).")) return;
     var story = Object.assign({}, s.story, { chests: {} });
-    var keep = { shards: s.shards + gain, ach: s.ach, mute: s.mute, stats: s.stats, story: story, party: s.party, pstate: s.pstate };
+    var keep = { shards: s.shards + gain, ach: s.ach, mute: s.mute, stats: s.stats, story: story, party: s.party, pstate: s.pstate, tamed: s.tamed, summon: s.summon };
     keep.stats.bestLevel = Math.max(keep.stats.bestLevel, s.level);
     s = Object.assign(fresh(), keep);
     healParty(true);
@@ -1294,6 +1352,21 @@
     });
   }
 
+  function tabCreatures(body) {
+    body.appendChild(el("p", "dim", "Capture weakened foes with a Coral net. Each species adds +1% attack and XP. Your active summon strikes once per battle."));
+    var list = el("ul", "ff-list");
+    species().forEach(function (f) {
+      var c = s.tamed[f.name];
+      var li = el("li");
+      if (!c) { li.appendChild(el("span", "dim", "❔ ???")); list.appendChild(li); return; }
+      var el0 = FOE_FX[f.name] && FOE_FX[f.name].weak;
+      li.appendChild(el("span", "", f.icon + " " + f.name + " Lv " + c.lv + " · " + (el0 ? ELEM[el0] : "Neutral") + " · " + Math.round(creatureMult(c) * 100) + "% power"));
+      li.appendChild(s.summon === f.name ? el("span", "dim", "Active") : button("Set active", "ff-btn", function () { s.summon = f.name; save(); render(); }));
+      list.appendChild(li);
+    });
+    body.appendChild(list);
+  }
+
   function tabQuests(body) {
     body.appendChild(el("h3", "", "Story"));
     var sl = el("ul", "ff-list ff-quests");
@@ -1372,7 +1445,7 @@
     body.appendChild(list);
   }
 
-  var TAB_FN = { shop: tabShop, items: tabItems, forge: tabForge, status: tabStatus, party: tabParty, quests: tabQuests, travel: tabTravel, rebirth: tabRebirth, options: tabOptions };
+  var TAB_FN = { shop: tabShop, items: tabItems, forge: tabForge, status: tabStatus, party: tabParty, creatures: tabCreatures, quests: tabQuests, travel: tabTravel, rebirth: tabRebirth, options: tabOptions };
 
   function renderMenu() {
     var menu = $("menu");
