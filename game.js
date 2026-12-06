@@ -192,6 +192,9 @@
     { id: "tridentblade", name: "Abyssal trident", desc: "Weapon, +18 attack.", cost: { trident: 2, pearl: 2, ink: 2 }, kind: "weapon", atk: 18 },
     { id: "cutlass", name: "Brass cutlass", desc: "Weapon, +30 attack.", cost: { brass: 4, timber: 3, trophy: 1 }, kind: "weapon", atk: 30 },
     { id: "voidlance", name: "Void lance", desc: "Weapon, +48 attack.", cost: { abyssite: 4, trident: 2, trophy: 2 }, kind: "weapon", atk: 48 },
+    { id: "kelpcharm", name: "Kelp charm", desc: "Charm, +20 max HP.", cost: { kelp: 4, shell: 2 }, kind: "charm", hp: 20 },
+    { id: "pearlcharm", name: "Pearl charm", desc: "Charm, +3 attack, +3 defense, +40 max HP.", cost: { pearl: 3, coral: 3, glowcap: 1 }, kind: "charm", atk: 3, def: 3, hp: 40 },
+    { id: "heartcharm", name: "Heart charm", desc: "Charm, +8 attack, +8 defense, +90 max HP.", cost: { abyssite: 3, ink: 3, trophy: 1 }, kind: "charm", atk: 8, def: 8, hp: 90 },
     { id: "scalemail", name: "Scale mail", desc: "Armor, +3 defense.", cost: { scale: 5, kelp: 2 }, kind: "armor", def: 3 },
     { id: "pearlplate", name: "Pearl plate", desc: "Armor, +8 defense.", cost: { pearl: 3, scale: 6, ink: 1 }, kind: "armor", def: 8 },
     { id: "hullplate", name: "Hull plate", desc: "Armor, +15 defense.", cost: { timber: 5, brass: 4, trophy: 1 }, kind: "armor", def: 15 },
@@ -206,11 +209,17 @@
     { id: "boss-1", name: "Crowned", desc: "Defeat a boss.", test: function (s) { return s.stats.bosses >= 1; } },
     { id: "boss-5", name: "Tyrant of the deep", desc: "Defeat every boss.", test: function (s) { return s.stats.bossIds.length >= ZONES.filter(function (z) { return z.boss; }).length; } },
     { id: "tide", name: "Tide restored", desc: "Finish the story.", test: function (s) { return !!s.story.ended; } },
+    { id: "temper-5", name: "Master smith", desc: "Temper any gear to +5.", test: function (s) { return Object.keys(s.up).some(function (k) { return s.up[k] >= 5; }); } },
     { id: "craft-5", name: "Tinkerer", desc: "Craft 5 things.", test: function (s) { return s.stats.crafted >= 5; } },
     { id: "level-10", name: "Seasoned", desc: "Reach level 10.", test: function (s) { return s.level >= 10 || s.stats.bestLevel >= 10; } },
     { id: "rich", name: "Pearl baron", desc: "Hold 1000 pearls.", test: function (s) { return s.gold >= 1000; } },
     { id: "rebirth", name: "Tidal rebirth", desc: "Rebirth for the first time.", test: function (s) { return s.shards >= 1; } }
   ];
+
+  var UP_STEP = { weapon: 3, armor: 2, charm: 8 };
+  var UP_MAX = 5;
+  var UP_MATS = { weapon: ["coral", "pearl", "abyssite"], armor: ["scale", "pearl", "abyssite"], charm: ["shell", "glowcap", "abyssite"] };
+  var SLOTS = [["weapon", "Weapon"], ["armor", "Armor"], ["charm", "Charm"]];
 
   var TABS = [["items", "Items"], ["forge", "Forge"], ["status", "Status"], ["party", "Party"], ["quests", "Quests"],
     ["shop", "Shop"], ["travel", "Travel"], ["rebirth", "Rebirth"], ["options", "Options"]];
@@ -218,7 +227,7 @@
   function fresh() {
     return {
       level: 1, xp: 0, hp: 50, gold: 0, inv: {}, weapon: null, armor: null, zone: "hollow", log: [], story: { ch: 0, state: "new", prog: 0, chests: {}, ended: false, intro: false },
-      shards: 0, ach: {}, mute: false, last: Date.now(), party: [], pstate: {},
+      shards: 0, ach: {}, mute: false, last: Date.now(), party: [], pstate: {}, charm: null, up: { weapon: 0, armor: 0, charm: 0 },
       stats: { gathered: 0, kills: 0, bosses: 0, bossIds: [], crafted: 0, bestLevel: 1 }
     };
   }
@@ -255,6 +264,8 @@
         if (!d.story) { merged.story = base.story; merged.zone = "hollow"; }
         else merged.story = Object.assign(base.story, d.story, { chests: d.story.chests || {} });
         if (!Array.isArray(merged.stats.bossIds)) merged.stats.bossIds = [];
+        merged.up = Object.assign({ weapon: 0, armor: 0, charm: 0 }, d.up || {});
+        if (merged.charm && !RECIPES.some(function (r) { return r.id === merged.charm; })) merged.charm = null;
         merged.party = Array.isArray(d.party) ? d.party.filter(function (id) { return COMPANIONS[id]; }) : [];
         merged.pstate = d.pstate && typeof d.pstate === "object" ? d.pstate : {};
         CHAPTERS.forEach(function (c, i) { if (c.recruit && i < merged.story.ch && merged.party.indexOf(c.recruit) < 0) merged.party.push(c.recruit); });
@@ -279,9 +290,15 @@
   function recipe(id) { return RECIPES.find(function (r) { return r.id === id; }); }
   function zone() { return ZONES.find(function (z) { return z.id === s.zone; }); }
   function bonus() { return 1 + 0.1 * s.shards; }
-  function maxHp() { return 40 + s.level * 10; }
-  function atk() { return Math.floor((4 + s.level * 2 + (s.weapon ? recipe(s.weapon).atk : 0)) * bonus()); }
-  function def() { return Math.floor(s.level / 2) + (s.armor ? recipe(s.armor).def : 0); }
+  function maxHp() { return 40 + s.level * 10 + gearHp(); }
+  function gear(slot) { return s[slot] ? recipe(s[slot]) : null; }
+  function upLv(slot) { return s.up[slot] || 0; }
+  function gearAtk() { return (gear("weapon") ? gear("weapon").atk + UP_STEP.weapon * upLv("weapon") : 0) + (gear("charm") ? (gear("charm").atk || 0) : 0); }
+  function gearDef() { return (gear("armor") ? gear("armor").def + UP_STEP.armor * upLv("armor") : 0) + (gear("charm") ? (gear("charm").def || 0) : 0); }
+  function gearHp() { return gear("charm") ? (gear("charm").hp || 0) + UP_STEP.charm * upLv("charm") : 0; }
+  function power(r) { return (r.atk || 0) + (r.def || 0) + (r.hp || 0) / 5; }
+  function atk() { return Math.floor((4 + s.level * 2 + gearAtk()) * bonus()); }
+  function def() { return Math.floor(s.level / 2) + gearDef(); }
   function members() { return ["hero"].concat(s.party); }
   function mInfo(id) { return id === "hero" ? { name: "Octopus", icon: "🐙", cls: "Forger" } : COMPANIONS[id]; }
   function mMaxHp(id) { return id === "hero" ? maxHp() : COMPANIONS[id].hp[0] + s.level * COMPANIONS[id].hp[1]; }
@@ -976,8 +993,8 @@
   /* ---------- crafting and menu actions ---------- */
   function canCraft(r) {
     if (r.kind !== "consumable") {
-      var cur = s[r.kind] ? recipe(s[r.kind]) : null;
-      if (cur && (r.atk || r.def) <= (cur.atk || cur.def)) return false;
+      var cur = gear(r.kind);
+      if (cur && power(r) <= power(cur)) return false;
     }
     return Object.keys(r.cost).every(function (k) { return (s.inv[k] || 0) >= r.cost[k]; });
   }
@@ -987,7 +1004,11 @@
     if (!r || !canCraft(r)) return;
     Object.keys(r.cost).forEach(function (k) { s.inv[k] -= r.cost[k]; });
     if (r.kind === "consumable") add(r.id, 1);
-    else s[r.kind] = r.id;
+    else {
+      s[r.kind] = r.id;
+      s.up[r.kind] = 0;
+      s.hp = Math.min(s.hp, maxHp());
+    }
     s.stats.crafted++;
     log("Crafted " + r.name + ".", "good");
     SFX.craft();
@@ -995,6 +1016,33 @@
     save();
     render();
   }
+
+  function upgradeCost(slot) {
+    var n = upLv(slot);
+    var mat = UP_MATS[slot][n < 2 ? 0 : n < 4 ? 1 : 2];
+    var cost = {};
+    cost[mat] = 2 + n;
+    return { gold: 40 * (n + 1) * (n + 1), items: cost };
+  }
+  function canUpgrade(slot) {
+    if (!s[slot] || upLv(slot) >= UP_MAX || enemy) return false;
+    var c = upgradeCost(slot);
+    return s.gold >= c.gold && Object.keys(c.items).every(function (k) { return (s.inv[k] || 0) >= c.items[k]; });
+  }
+  function upgrade(slot) {
+    if (!canUpgrade(slot)) return;
+    var c = upgradeCost(slot);
+    s.gold -= c.gold;
+    Object.keys(c.items).forEach(function (k) { s.inv[k] -= c.items[k]; });
+    s.up[slot]++;
+    s.stats.crafted++;
+    log(gear(slot).name + " tempered to +" + s.up[slot] + ".", "good");
+    SFX.craft();
+    checkAchievements();
+    save();
+    render();
+  }
+  function gearLabel(slot) { return gear(slot) ? gear(slot).name + (upLv(slot) ? " +" + upLv(slot) : "") : "none"; }
 
   function rebirthShards() { return 1 + Math.floor((s.level - REBIRTH_LEVEL) / 5); }
 
@@ -1083,6 +1131,30 @@
   }
 
   function tabForge(body) {
+    body.appendChild(el("h3", "", "Temper equipment"));
+    var up = el("ul", "ff-list ff-recipes");
+    SLOTS.forEach(function (sl) {
+      var slot = sl[0];
+      var li = el("li");
+      li.appendChild(el("strong", "", sl[1] + ": " + gearLabel(slot)));
+      if (!s[slot]) li.appendChild(el("span", "dim", "Craft one below first."));
+      else if (upLv(slot) >= UP_MAX) li.appendChild(el("span", "dim", "Fully tempered."));
+      else {
+        var c = upgradeCost(slot);
+        var cost = el("span", "dim", "Needs: ");
+        cost.appendChild(el("span", s.gold < c.gold ? "short" : "", c.gold + " pearls"));
+        Object.keys(c.items).forEach(function (k) {
+          var have = s.inv[k] || 0;
+          cost.appendChild(document.createTextNode(", "));
+          cost.appendChild(el("span", have < c.items[k] ? "short" : "", ITEMS[k][0] + " " + itemName(k) + " " + have + "/" + c.items[k]));
+        });
+        li.appendChild(cost);
+        li.appendChild(button("Temper +" + (upLv(slot) + 1), "ff-btn", function () { upgrade(slot); }, !canUpgrade(slot)));
+      }
+      up.appendChild(li);
+    });
+    body.appendChild(up);
+    body.appendChild(el("h3", "", "Craft"));
     var list = el("ul", "ff-list ff-recipes");
     RECIPES.forEach(function (r) {
       var li = el("li");
@@ -1095,7 +1167,7 @@
         cost.appendChild(el("span", have < r.cost[k] ? "short" : "", ITEMS[k][0] + " " + itemName(k) + " " + have + "/" + r.cost[k]));
       });
       li.appendChild(cost);
-      li.appendChild(button("Craft", "ff-btn", function () { craft(r.id); }, !canCraft(r) || s.weapon === r.id || s.armor === r.id));
+      li.appendChild(button("Craft", "ff-btn", function () { craft(r.id); }, !canCraft(r) || r.kind !== "consumable" && s[r.kind] === r.id));
       list.appendChild(li);
     });
     body.appendChild(list);
@@ -1104,7 +1176,7 @@
   function tabStatus(body) {
     var dl = el("dl", "ff-stats");
     [["Level", s.level], ["Attack", atk()], ["Defense", def()], ["Pearls", s.gold], ["Tide shards", s.shards],
-      ["Weapon", s.weapon ? recipe(s.weapon).name : "none"], ["Armor", s.armor ? recipe(s.armor).name : "none"]].forEach(function (p) {
+      ["Weapon", gearLabel("weapon")], ["Armor", gearLabel("armor")], ["Charm", gearLabel("charm")]].forEach(function (p) {
       var d = el("div");
       d.appendChild(el("dt", "", p[0]));
       d.appendChild(el("dd", "", String(p[1])));
