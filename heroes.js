@@ -83,7 +83,7 @@
   var SHEET = new Image();
   var IMGS = {};
   var GEAR_TILE = { boots: 73, greaves: 102, ring: 101, ringpow: 101 };
-  var GEAR_IMG = ["sword", "bigsword", "dagger", "fang", "staff", "arcstaff", "bow", "mace", "shield", "hat", "hood", "helm", "robe", "leathervest", "mail"];
+  var GEAR_IMG = ["boots", "greaves", "ring", "ringpow", "sword", "bigsword", "dagger", "fang", "staff", "arcstaff", "bow", "mace", "shield", "hat", "hood", "helm", "robe", "leathervest", "mail"];
 
   function img(path) {
     if (!IMGS[path]) IMGS[path] = new Image();
