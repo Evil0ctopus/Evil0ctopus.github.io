@@ -56,18 +56,32 @@
   ];
 
   var MONSTERS = [
-    { n: "Slime", lv: 1, hp: 22, atk: 4, def: 0, tile: 108, drops: { herb: 1, crystal: 0.2 } },
-    { n: "Cave Bat", lv: 3, hp: 40, atk: 7, def: 2, tile: 120, drops: { hide: 1, ore: 0.5 } },
-    { n: "Dire Wolf", lv: 5, hp: 62, atk: 11, def: 3, tile: 124, drops: { hide: 2, meat: 1 } },
-    { n: "Ghost", lv: 8, hp: 90, atk: 15, def: 6, tile: 121, drops: { bone: 2, crystal: 0.5 } },
-    { n: "Red Imp", lv: 12, hp: 160, atk: 24, def: 9, tile: 110, drops: { bone: 3, crystal: 1, hide: 2 } }
+    { n: "Slime", lv: 1, hp: 22, atk: 4, def: 0, sprite: "slime", drops: { herb: 1, crystal: 0.2 } },
+    { n: "Goblin", lv: 3, hp: 40, atk: 7, def: 2, sprite: "goblin", drops: { hide: 1, ore: 0.5 } },
+    { n: "Dire Wolf", lv: 5, hp: 62, atk: 11, def: 3, sprite: "wolf", drops: { hide: 2, meat: 1 } },
+    { n: "Skeleton", lv: 8, hp: 90, atk: 15, def: 6, sprite: "skeleton", drops: { bone: 2, crystal: 0.5 } },
+    { n: "Reef Drake", lv: 12, hp: 160, atk: 24, def: 9, sprite: "drake", drops: { bone: 3, crystal: 1, hide: 2 } }
   ];
 
-  // ---------- pixel art (Kenney Tiny Dungeon, CC0; 12 tiles per row, 16px each) ----------
+  // ---------- pixel art (RPG Pixel Pack by JaiGod, CC0; 32x32 sprites; Kenney Tiny Dungeon for a few icons) ----------
+  var PACK = "assets/heroes/pack/";
   var SHEET = new Image();
-  var HERO_TILE = { knight: 96, wizard: 84, assassin: 88, ranger: 112, cleric: 99 };
-  var GEAR_TILE = { sword: 104, staff: 129, dagger: 103, bow: 131, mace: 117, shield: 101, hat: 84, hood: 100, helm: 97, robe: 99, leathervest: 66, mail: 102, boots: 73, greaves: 102, ring: 101, ringpow: 101, bigsword: 106, arcstaff: 130, fang: 105 };
+  var IMGS = {};
+  var GEAR_TILE = { boots: 73, greaves: 102, ring: 101, ringpow: 101 };
+  var GEAR_IMG = ["sword", "bigsword", "dagger", "fang", "staff", "arcstaff", "bow", "mace", "shield", "hat", "hood", "helm", "robe", "leathervest", "mail"];
 
+  function img(path) {
+    if (!IMGS[path]) IMGS[path] = new Image();
+    return IMGS[path];
+  }
+  function drawImg(canvas, im, size) {
+    canvas.width = canvas.height = 32;
+    var c = canvas.getContext("2d");
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, 32, 32);
+    c.drawImage(im, 0, 0);
+    canvas.style.width = canvas.style.height = size + "px";
+  }
   function drawTile(canvas, idx, size) {
     canvas.width = canvas.height = 16;
     var c = canvas.getContext("2d");
@@ -76,47 +90,12 @@
     c.drawImage(SHEET, (idx % 12) * 16, Math.floor(idx / 12) * 16, 16, 16, 0, 0, 16, 16);
     canvas.style.width = canvas.style.height = size + "px";
   }
-  // Layered paper-doll sprites (Kenney Roguelike Characters, CC0; 17px stride, 16px tiles).
-  var CHARS = new Image();
-  var COLS = 54;
-  var LOOK = { knight: { body: 0, hair: 19 }, wizard: { body: 0, hair: 289 }, assassin: { body: 108, hair: 293 }, ranger: { body: 54, hair: 20 }, cleric: { body: 0, hair: 24 } };
-  var GEAR_LAYER = { sword: 368, bigsword: 370, dagger: 422, fang: 424, staff: 150, arcstaff: 153, bow: 52, mace: 47, shield: 36, helm: 28, hat: 462, hood: 463, robe: 15, leathervest: 283, mail: 228 };
-  var LAYER_ORDER = ["chest", "head", "offhand", "weapon"];
-
-  function drawLayer(c, idx) {
-    c.drawImage(CHARS, (idx % COLS) * 17, Math.floor(idx / COLS) * 17, 16, 16, 0, 0, 16, 16);
-  }
-  function drawHero(canvas, id, size, eq) {
-    canvas.width = canvas.height = 16;
-    var c = canvas.getContext("2d");
-    c.imageSmoothingEnabled = false;
-    c.clearRect(0, 0, 16, 16);
-    var look = LOOK[id];
-    var gear = eq || START_EQ(id);
-    drawLayer(c, look.body);
-    if (gear.chest && GEAR_LAYER[gear.chest.t]) drawLayer(c, GEAR_LAYER[gear.chest.t]);
-    var hasHead = gear.head && GEAR_LAYER[gear.head.t];
-    if (!hasHead || gear.head.t === "hood") drawLayer(c, look.hair);
-    LAYER_ORDER.slice(1).forEach(function (slot) {
-      if (gear[slot] && GEAR_LAYER[gear[slot].t]) drawLayer(c, GEAR_LAYER[gear[slot].t]);
-    });
-    canvas.style.width = canvas.style.height = size + "px";
-  }
-  function START_EQ(id) {
-    var o = {};
-    Object.keys(CLASSES[id].start).forEach(function (s) { o[s] = { t: CLASSES[id].start[s] }; });
-    return o;
-  }
-  function drawMonster(canvas, m) { drawTile(canvas, m.tile, 128); }
+  function drawHero(canvas, id, size) { drawImg(canvas, img(PACK + "chars/" + id + ".png"), size); }
+  function drawMonster(canvas, m) { drawImg(canvas, img(PACK + "monsters/" + m.sprite + ".png"), 128); }
   function gearIcon(type) {
     var cv = el("canvas", { class: "hr-icon", "aria-hidden": "true" });
-    if (GEAR_LAYER[type]) {
-      cv.width = cv.height = 16;
-      var c = cv.getContext("2d");
-      c.imageSmoothingEnabled = false;
-      drawLayer(c, GEAR_LAYER[type]);
-      cv.style.width = cv.style.height = "32px";
-    } else drawTile(cv, GEAR_TILE[type], 32);
+    if (GEAR_IMG.indexOf(type) >= 0) drawImg(cv, img(PACK + "gear/" + type + ".png"), 32);
+    else drawTile(cv, GEAR_TILE[type], 32);
     return cv;
   }
 
@@ -380,7 +359,7 @@
   function viewSheet() {
     var cl = CLASSES[S.cls], st = stats(S);
     var cv = el("canvas", { "aria-hidden": "true" });
-    drawHero(cv, S.cls, 128, S.eq);
+    drawHero(cv, S.cls, 128);
     var lv = charLevel(S);
     var dl = el("dl", { class: "hr-stats" });
     [["HP", st.hp], ["MP", st.mp], ["ATK", st.atk], ["DEF", st.def], ["MAG", st.mag], ["SPD", st.spd]].forEach(function (p) {
@@ -451,7 +430,7 @@
   function viewBattle() {
     var b = battle, st = stats(S), f = b.foe, cl = CLASSES[S.cls];
     var pc = el("canvas", { "aria-hidden": "true" }), mc = el("canvas", { "aria-hidden": "true" });
-    drawHero(pc, S.cls, 128, S.eq); drawMonster(mc, f.def);
+    drawHero(pc, S.cls, 128); drawMonster(mc, f.def);
     var cmds = el("div", { class: "hr-cmds" }, [
       el("button", { type: "button", onclick: function () { playerAct("attack"); } }, ["Attack"]),
       el("button", { type: "button", disabled: S.mp < cl.ability.cost, onclick: function () { playerAct("ability"); } }, [cl.ability.name + " (" + cl.ability.cost + " MP)"]),
@@ -483,9 +462,15 @@
     app.appendChild(log);
   }
 
-  var pending = 2;
+  var assets = ["tilemap"].concat(Object.keys(CLASSES).map(function (k) { return PACK + "chars/" + k + ".png"; }));
+  MONSTERS.forEach(function (m) { assets.push(PACK + "monsters/" + m.sprite + ".png"); });
+  GEAR_IMG.forEach(function (g) { assets.push(PACK + "gear/" + g + ".png"); });
+  var pending = assets.length;
   function ready() { if (--pending === 0) { S = load(); render(); } }
-  [SHEET, CHARS].forEach(function (im) { im.onload = ready; im.onerror = function () { app.textContent = "Could not load game art."; }; });
-  SHEET.src = "assets/heroes/tilemap_packed.png";
-  CHARS.src = "assets/heroes/roguelikeChar_transparent.png";
+  assets.forEach(function (p) {
+    var im = p === "tilemap" ? SHEET : img(p);
+    im.onload = ready;
+    im.onerror = function () { app.textContent = "Could not load game art."; };
+    im.src = p === "tilemap" ? "assets/heroes/tilemap_packed.png" : p;
+  });
 })();
