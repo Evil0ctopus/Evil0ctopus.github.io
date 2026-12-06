@@ -1517,7 +1517,7 @@
     var inTown = zone().id === "hollow";
     body.appendChild(el("p", "dim", inTown ? "Accept up to " + SIDE_MAX_ACTIVE + " requests. Turn them in here when done." : "Return to Anemone Hollow to accept or turn in requests."));
     body.appendChild(el("h3", "", "Active (" + Object.keys(s.side.active).length + "/" + SIDE_MAX_ACTIVE + ")"));
-    var al = el("ul", "ff-list ff-quests");
+    var al = el("ul", "ff-list ff-quests ff-board-quests");
     var ids = Object.keys(s.side.active);
     if (!ids.length) al.appendChild(el("li", "empty", "None."));
     ids.forEach(function (id) {
@@ -1531,7 +1531,7 @@
     });
     body.appendChild(al);
     body.appendChild(el("h3", "", "Available"));
-    var list = el("ul", "ff-list ff-quests");
+    var list = el("ul", "ff-list ff-quests ff-board-quests");
     var avail = sideQuests().filter(function (q) { return !s.side.done[q.id] && s.side.active[q.id] === undefined; });
     avail.forEach(function (q) {
       var li = el("li", s.level < q.level ? "locked" : "");

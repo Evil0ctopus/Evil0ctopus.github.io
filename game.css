@@ -37,7 +37,7 @@
 .ff-opt:disabled { opacity: 0.45; cursor: default; }
 
 .ff-menu { position: absolute; inset: 0; z-index: 5; display: grid; grid-template-columns: 9rem 1fr; gap: 0.5rem; padding: 0.5rem; background: rgba(0,0,20,0.55); }
-.ff-nav { display: grid; align-content: start; gap: 0.15rem; padding: 0.4rem; }
+.ff-nav { display: grid; align-content: start; gap: 0.15rem; padding: 0.4rem; min-height: 0; overflow-y: auto; }
 .ff-tab { background: none; border: 0; color: #fff; text-shadow: 1px 1px 0 #000; font: inherit; text-align: left; padding: 0.35rem 0.6rem; border-radius: 4px; cursor: pointer; }
 .ff-tab:hover, .ff-tab:focus-visible { background: rgba(255,255,255,0.15); outline: none; }
 .ff-tab[aria-pressed="true"] { background: rgba(253,230,138,0.2); color: #fde68a; }
@@ -59,6 +59,7 @@
 .ff-recipes .ff-btn { justify-self: start; }
 .ff-quests li { display: grid; gap: 0.1rem; opacity: 0.55; }
 .ff-quests li.done { opacity: 1; }
+.ff-board-quests li { opacity: 1; }
 .short { color: #fca5a5; }
 .ff-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.4rem; margin: 0; }
 .ff-stats div { background: rgba(0,0,0,0.3); border-radius: 4px; padding: 0.3rem 0.5rem; }
@@ -84,7 +85,7 @@
   .ff-msg { min-height: 3rem; font-size: 0.72rem; }
   .ff-cmd { min-width: 7rem; }
   .ff-menu { position: fixed; inset: 0.5rem; z-index: 60; grid-template-columns: 1fr; grid-template-rows: auto 1fr; background: rgba(0,0,20,0.92); border-radius: 10px; }
-  .ff-nav { grid-auto-flow: column; overflow-x: auto; }
+  .ff-nav { grid-auto-flow: column; overflow-x: auto; overflow-y: hidden; }
   .ff-close { margin: 0; border: 0; }
 }
 
@@ -102,5 +103,5 @@
 .ff-member { background: rgba(0,0,0,0.3); border-radius: 4px; padding: 0.4rem 0.6rem; margin-bottom: 0.4rem; }
 .ff-member p { margin: 0.2rem 0; font-size: 0.85rem; }
 .ff-member.locked { opacity: 0.6; font-size: 0.85rem; }
-.ff-quests li.locked { opacity: 0.55; }
+.ff-board-quests li.locked { opacity: 0.55; }
 .ff-code { width: 100%; box-sizing: border-box; margin: 0.4rem 0; font: 0.75rem monospace; }
