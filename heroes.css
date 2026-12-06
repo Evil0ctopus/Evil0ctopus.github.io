@@ -74,3 +74,8 @@
   .hr-cmds button, .hr-tabs button { flex: 1 1 45%; min-height: 44px; }
   #heroes-frame { height: 1500px; }
 }
+
+.hr-bagbar { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .5rem; }
+.hr-bagbar select { font: inherit; padding: .3rem; background: #1b2660; color: #fff; border: 2px solid var(--pxl, #fde68a); border-radius: 4px; }
+.hr-item[aria-pressed="true"] { outline: 3px solid var(--gold, #fde68a); }
+.hr-detail { margin-top: .5rem; }
