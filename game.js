@@ -63,6 +63,7 @@
     shop: { name: "Hermit the Trader", icon: "🦐" },
     inn: { name: "Starfish Innkeeper", icon: "🌟" },
     bard: { name: "Bard Seal", icon: "🦭" },
+    board: { name: "Quest Board", icon: "📜" },
     mossback: { name: "Mossback", icon: "🐢" },
     nerissa: { name: "Nerissa", icon: "🧜‍♀️" },
     lamplighter: { name: "Lamplighter", icon: "🏮" },
@@ -77,7 +78,7 @@
     "#...####..........####.....#",
     "#....S..............I......#",
     "#..........................#",
-    "#..........B...............#",
+    "#..........B........Q......#",
     "#..........................#",
     "#....E........@..........P.#",
     "#..........................#",
@@ -213,6 +214,8 @@
     { id: "temper-5", name: "Master smith", desc: "Temper any gear to +5.", test: function (s) { return Object.keys(s.up).some(function (k) { return s.up[k] >= 5; }); } },
     { id: "tame-1", name: "Tamer", desc: "Capture a creature.", test: function (s) { return Object.keys(s.tamed).length >= 1; } },
     { id: "tame-all", name: "Menagerie", desc: "Capture every creature species.", test: function (s) { return Object.keys(s.tamed).length >= species().length; } },
+    { id: "side-5", name: "Good neighbor", desc: "Complete 5 side quests.", test: function (s) { return Object.keys(s.side.done).length >= 5; } },
+    { id: "bestiary", name: "Naturalist", desc: "Record every foe in the bestiary.", test: function (s) { return bestiaryList().every(function (f) { return f.name in s.best; }); } },
     { id: "craft-5", name: "Tinkerer", desc: "Craft 5 things.", test: function (s) { return s.stats.crafted >= 5; } },
     { id: "level-10", name: "Seasoned", desc: "Reach level 10.", test: function (s) { return s.level >= 10 || s.stats.bestLevel >= 10; } },
     { id: "rich", name: "Pearl baron", desc: "Hold 1000 pearls.", test: function (s) { return s.gold >= 1000; } },
@@ -232,13 +235,13 @@
   var UP_MATS = { weapon: ["coral", "pearl", "abyssite"], armor: ["scale", "pearl", "abyssite"], charm: ["shell", "glowcap", "abyssite"] };
   var SLOTS = [["weapon", "Weapon"], ["armor", "Armor"], ["charm", "Charm"]];
 
-  var TABS = [["items", "Items"], ["forge", "Forge"], ["status", "Status"], ["party", "Party"], ["creatures", "Creatures"], ["quests", "Quests"],
+  var TABS = [["items", "Items"], ["forge", "Forge"], ["status", "Status"], ["party", "Party"], ["creatures", "Creatures"], ["bestiary", "Bestiary"], ["board", "Board"], ["quests", "Quests"],
     ["shop", "Shop"], ["travel", "Travel"], ["rebirth", "Rebirth"], ["options", "Options"]];
 
   function fresh() {
     return {
       level: 1, xp: 0, hp: 50, gold: 0, inv: {}, weapon: null, armor: null, zone: "hollow", log: [], story: { ch: 0, state: "new", prog: 0, chests: {}, ended: false, intro: false },
-      shards: 0, ach: {}, mute: false, last: Date.now(), party: [], pstate: {}, charm: null, limit: 0, tamed: {}, summon: null, up: { weapon: 0, armor: 0, charm: 0 },
+      shards: 0, ach: {}, mute: false, last: Date.now(), party: [], pstate: {}, charm: null, limit: 0, tamed: {}, summon: null, side: { active: {}, done: {} }, best: {}, up: { weapon: 0, armor: 0, charm: 0 },
       stats: { gathered: 0, kills: 0, bosses: 0, bossIds: [], crafted: 0, bestLevel: 1 }
     };
   }
@@ -296,6 +299,76 @@
   function save() {
     s.last = Date.now();
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { /* storage unavailable */ }
+  }
+
+  var SIDE_MAX_ACTIVE = 3;
+  var SIDE_COLLECT = [
+    { id: "kelp-bundle", title: "Kelp for the soup pot", item: "kelp", n: 8, level: 1, gold: 25, items: { potion: 1 } },
+    { id: "shell-chimes", title: "Shells for wind chimes", item: "shell", n: 6, level: 1, gold: 25, items: { net: 1 } },
+    { id: "coral-garden", title: "Coral for the garden", item: "coral", n: 6, level: 3, gold: 70, items: { potion: 2 } },
+    { id: "glow-lanterns", title: "Glowcaps for lanterns", item: "glowcap", n: 6, level: 6, gold: 160, items: { bigpotion: 1 } },
+    { id: "brass-repairs", title: "Brass for boat repairs", item: "brass", n: 5, level: 7, gold: 220, items: { net: 2 } }
+  ];
+  function sideQuests() {
+    var out = [];
+    ZONES.forEach(function (z) {
+      z.foes.forEach(function (f) {
+        out.push({ id: "hunt-" + f.name, title: "Hunt: " + f.name, kind: "kill", target: f.name, icon: f.icon, n: 4 + z.level % 3, level: z.level,
+          gold: 20 + 25 * z.level, items: z.level > 2 ? { potion: 2 } : { potion: 1 } });
+      });
+    });
+    SIDE_COLLECT.forEach(function (c) { out.push(Object.assign({ kind: "collect", target: c.item }, c)); });
+    return out;
+  }
+  function sideById(id) { return sideQuests().find(function (q) { return q.id === id; }); }
+  function sideProgress(q) {
+    return q.kind === "kill" ? Math.min(s.side.active[q.id] || 0, q.n) : Math.min(s.inv[q.target] || 0, q.n);
+  }
+  function sideReady(q) { return sideProgress(q) >= q.n; }
+  function sideKill(name) {
+    Object.keys(s.side.active).forEach(function (id) {
+      var q = sideById(id);
+      if (q && q.kind === "kill" && q.target === name && (s.side.active[id] || 0) < q.n) {
+        s.side.active[id] = (s.side.active[id] || 0) + 1;
+        if (sideReady(q)) log("Side quest ready: " + q.title + ". Visit the Quest Board.", "info");
+      }
+    });
+  }
+  function sideAccept(id) {
+    var q = sideById(id);
+    if (!q || s.side.done[id] || s.side.active[id] !== undefined || s.level < q.level || zone().id !== "hollow") return;
+    if (Object.keys(s.side.active).length >= SIDE_MAX_ACTIVE) return;
+    s.side.active[id] = 0;
+    log("Accepted: " + q.title + ".", "info");
+    save();
+    render();
+  }
+  function sideTurnIn(id) {
+    var q = sideById(id);
+    if (!q || s.side.active[id] === undefined || !sideReady(q) || zone().id !== "hollow") return;
+    if (q.kind === "collect") s.inv[q.target] -= q.n;
+    delete s.side.active[id];
+    s.side.done[id] = 1;
+    s.gold += q.gold;
+    var parts = [q.gold + " pearls"];
+    Object.keys(q.items).forEach(function (k) { add(k, q.items[k]); parts.push(q.items[k] + " " + itemName(k)); });
+    log("Quest complete: " + q.title + "! Received " + parts.join(", ") + ".", "good");
+    SFX.level();
+    checkAchievements();
+    save();
+    render();
+  }
+  function recordBest(name, killed) {
+    if (!(name in s.best)) s.best[name] = 0;
+    if (killed) s.best[name]++;
+  }
+  function bestiaryList() {
+    var out = [];
+    ZONES.forEach(function (z) {
+      z.foes.forEach(function (f) { out.push(f); });
+      if (z.boss) out.push(Object.assign({ isBoss: true }, z.boss));
+    });
+    return out;
   }
 
   function recipe(id) { return RECIPES.find(function (r) { return r.id === id; }); }
@@ -422,7 +495,7 @@
 
   function buildTown(z) {
     var mh = TOWN.length, mw = TOWN[0].length, map = [], npcs = [], spawn = { x: 2, y: 2 }, portal = { x: 2, y: 3 };
-    var ids = { E: "elder", S: "shop", I: "inn", B: "bard" };
+    var ids = { E: "elder", S: "shop", I: "inn", B: "bard", Q: "board" };
     for (var y = 0; y < mh; y++) {
       map.push([]);
       for (var x = 0; x < mw; x++) {
@@ -623,7 +696,8 @@
       else startDialog(def.name, ch.waiting);
       return;
     }
-    if (npc.id === "shop") startDialog(def.name, ["Welcome to the Hollow's finest stall. Sell me your spoils, or buy a tonic."], function () { openMenu("shop"); });
+    if (npc.id === "board") startDialog(def.name, ["Requests from the villagers are pinned here."], function () { openMenu("board"); });
+    else if (npc.id === "shop") startDialog(def.name, ["Welcome to the Hollow's finest stall. Sell me your spoils, or buy a tonic."], function () { openMenu("shop"); });
     else if (npc.id === "inn") {
       startDialog(def.name, ["Rest, little forger. It is on the house."], function () {
         healParty(true);
@@ -799,6 +873,7 @@
     var fx0 = FOE_FX[def.name] || {};
     enemy = { def: def, hp: max, max: max, boss: isBoss, ref: ref, weak: fx0.weak || null, inflict: fx0.inflict || null, status: { poison: 0, stun: 0 } };
     mode = "battle";
+    recordBest(def.name, false);
     battle = { cmd: 0, sub: null, busy: false, over: false, hitT: 0, hurtT: 0, hurtId: "hero", started: now(), last: now(),
       ready: null, gauge: { foe: 20 }, pois: {}, guard: false, summoned: false };
     members().forEach(function (id) { battle.gauge[id] = rnd(10, 45); });
@@ -904,6 +979,8 @@
       }
     });
     s.stats.kills++;
+    recordBest(f.name, true);
+    sideKill(f.name);
     if (enemy.boss) {
       s.stats.bosses++;
       var zid = zone().id;
@@ -993,6 +1070,8 @@
     log((fresh ? "Captured the " + name + "! It is now a summon." : "Caught another " + name + ", and it grows stronger."), "good");
     SFX.win();
     s.stats.kills++;
+    recordBest(name, true);
+    sideKill(name);
     storyKill(false);
     battle.over = true;
     battle.ready = null;
@@ -1197,7 +1276,7 @@
     if (!window.confirm("Rebirth? You reset level, gear, items and pearls, and gain " + gain +
       " Tide shard" + (gain > 1 ? "s" : "") + " (+" + gain * 10 + "% attack and XP forever).")) return;
     var story = Object.assign({}, s.story, { chests: {} });
-    var keep = { shards: s.shards + gain, ach: s.ach, mute: s.mute, stats: s.stats, story: story, party: s.party, pstate: s.pstate, tamed: s.tamed, summon: s.summon };
+    var keep = { shards: s.shards + gain, ach: s.ach, mute: s.mute, stats: s.stats, story: story, party: s.party, pstate: s.pstate, tamed: s.tamed, summon: s.summon, best: s.best };
     keep.stats.bestLevel = Math.max(keep.stats.bestLevel, s.level);
     s = Object.assign(fresh(), keep);
     healParty(true);
@@ -1367,6 +1446,55 @@
     body.appendChild(list);
   }
 
+  function tabBoard(body) {
+    var inTown = zone().id === "hollow";
+    body.appendChild(el("p", "dim", inTown ? "Accept up to " + SIDE_MAX_ACTIVE + " requests. Turn them in here when done." : "Return to Anemone Hollow to accept or turn in requests."));
+    body.appendChild(el("h3", "", "Active (" + Object.keys(s.side.active).length + "/" + SIDE_MAX_ACTIVE + ")"));
+    var al = el("ul", "ff-list ff-quests");
+    var ids = Object.keys(s.side.active);
+    if (!ids.length) al.appendChild(el("li", "empty", "None."));
+    ids.forEach(function (id) {
+      var q = sideById(id);
+      if (!q) return;
+      var li = el("li");
+      li.appendChild(el("strong", "", q.title + " " + sideProgress(q) + "/" + q.n));
+      li.appendChild(el("span", "dim", q.gold + " pearls + " + Object.keys(q.items).map(function (k) { return q.items[k] + " " + itemName(k); }).join(", ")));
+      li.appendChild(button("Turn in", "ff-btn", function () { sideTurnIn(id); }, !inTown || !sideReady(q)));
+      al.appendChild(li);
+    });
+    body.appendChild(al);
+    body.appendChild(el("h3", "", "Available"));
+    var list = el("ul", "ff-list ff-quests");
+    var avail = sideQuests().filter(function (q) { return !s.side.done[q.id] && s.side.active[q.id] === undefined; });
+    avail.forEach(function (q) {
+      var li = el("li", s.level < q.level ? "locked" : "");
+      li.appendChild(el("strong", "", q.title + " (" + (q.kind === "kill" ? "defeat " + q.n : "bring " + q.n + " " + itemName(q.target)) + ")"));
+      li.appendChild(el("span", "dim", s.level < q.level ? "Requires level " + q.level : q.gold + " pearls + " + Object.keys(q.items).map(function (k) { return q.items[k] + " " + itemName(k); }).join(", ")));
+      li.appendChild(button("Accept", "ff-btn", function () { sideAccept(q.id); }, !inTown || s.level < q.level || ids.length >= SIDE_MAX_ACTIVE));
+      list.appendChild(li);
+    });
+    if (!avail.length) list.appendChild(el("li", "empty", "No more requests. Check back after a rebirth."));
+    body.appendChild(list);
+  }
+
+  function tabBestiary(body) {
+    var all = bestiaryList();
+    var seen = all.filter(function (f) { return f.name in s.best; }).length;
+    body.appendChild(el("p", "dim", "Recorded " + seen + "/" + all.length + ". Defeat foes to learn weaknesses (3) and drops (5)."));
+    var list = el("ul", "ff-list");
+    all.forEach(function (f) {
+      var li = el("li");
+      if (!(f.name in s.best)) { li.appendChild(el("span", "dim", "❔ ???")); list.appendChild(li); return; }
+      var k = s.best[f.name];
+      var fx0 = FOE_FX[f.name] || {};
+      li.appendChild(el("strong", "", f.icon + " " + f.name + (f.isBoss ? " ★" : "") + " · defeated " + k));
+      li.appendChild(el("span", "dim", "HP " + f.hp + " · ATK " + f.atk + " · " + (k >= 3 ? "Weak: " + (fx0.weak ? ELEM[fx0.weak] : "none") : "Weakness unknown") +
+        " · " + (k >= 5 ? "Drops: " + Object.keys(f.drops).map(itemName).join(", ") : "Drops unknown")));
+      list.appendChild(li);
+    });
+    body.appendChild(list);
+  }
+
   function tabQuests(body) {
     body.appendChild(el("h3", "", "Story"));
     var sl = el("ul", "ff-list ff-quests");
@@ -1445,7 +1573,7 @@
     body.appendChild(list);
   }
 
-  var TAB_FN = { shop: tabShop, items: tabItems, forge: tabForge, status: tabStatus, party: tabParty, creatures: tabCreatures, quests: tabQuests, travel: tabTravel, rebirth: tabRebirth, options: tabOptions };
+  var TAB_FN = { shop: tabShop, items: tabItems, forge: tabForge, status: tabStatus, party: tabParty, creatures: tabCreatures, bestiary: tabBestiary, board: tabBoard, quests: tabQuests, travel: tabTravel, rebirth: tabRebirth, options: tabOptions };
 
   function renderMenu() {
     var menu = $("menu");

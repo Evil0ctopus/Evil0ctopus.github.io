@@ -102,3 +102,4 @@
 .ff-member { background: rgba(0,0,0,0.3); border-radius: 4px; padding: 0.4rem 0.6rem; margin-bottom: 0.4rem; }
 .ff-member p { margin: 0.2rem 0; font-size: 0.85rem; }
 .ff-member.locked { opacity: 0.6; font-size: 0.85rem; }
+.ff-quests li.locked { opacity: 0.55; }
