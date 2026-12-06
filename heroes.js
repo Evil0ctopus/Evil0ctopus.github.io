@@ -230,6 +230,16 @@
     Object.keys(g.s).forEach(function (k) { out[k] = Math.round(g.s[k] * (g.u ? 1.4 : RMULT[item.r]) * (1 + 0.06 * ((item.il || 1) - 1)) * (1 + 0.12 * (item.up || 0))); });
     return out;
   }
+  var TALENTS = [
+    { id: "might", n: "Might", d: "+2% ATK per rank", k: ["atk"], m: 0.02 }, { id: "arcana", n: "Arcana", d: "+2% MAG per rank", k: ["mag"], m: 0.02 },
+    { id: "vital", n: "Vitality", d: "+3% HP per rank", k: ["hp"], m: 0.03 }, { id: "focus", n: "Focus", d: "+3% MP per rank", k: ["mp"], m: 0.03 },
+    { id: "bulwark", n: "Bulwark", d: "+2% DEF per rank", k: ["def"], m: 0.02 }, { id: "swift", n: "Swiftness", d: "+3% SPD per rank", k: ["spd"], m: 0.03 },
+    { id: "fortune", n: "Fortune", d: "+2% gold and gear drops per rank", k: [], m: 0 }
+  ];
+  var TAL_MAX = 10;
+  function talRank(id, s) { return ((s || S).tal && (s || S).tal[id]) || 0; }
+  function talSpent() { var n = 0; TALENTS.forEach(function (t) { n += talRank(t.id); }); return n; }
+  function talPoints() { return Math.max(0, Math.floor(charLevel(S) / 2) - talSpent()); }
   function stats(s) {
     var cl = CLASSES[s.cls];
     var lv = charLevel(s) - 1;
@@ -241,6 +251,7 @@
       Object.keys(gs).forEach(function (k) { out[k] = (out[k] || 0) + gs[k]; });
     });
     if (s === S) { var ps = petStats(); Object.keys(ps).forEach(function (k) { out[k] = (out[k] || 0) + ps[k]; }); }
+    TALENTS.forEach(function (t) { var r = talRank(t.id, s); if (r) t.k.forEach(function (k) { out[k] = Math.round((out[k] || 0) * (1 + t.m * r)); }); });
     return out;
   }
 
@@ -258,7 +269,7 @@
   function gainXp(skill, amount) {
     trackQuest(skill);
     var sk = S.skills[skill];
-    var mult = (CLASSES[S.cls].bonus[skill] || 1) * (1 + 0.03 * bLv("hall"));
+    var mult = (CLASSES[S.cls].bonus[skill] || 1) * (1 + 0.03 * bLv("hall") + 0.01 * decorList().length);
     amount = Math.max(1, Math.round(amount * mult));
     if (sk.lv >= SKILL_CAP) return amount;
     sk.xp += amount;
@@ -289,6 +300,7 @@
     S.hp = Math.min(st.hp, S.hp + heal);
     S.mp = Math.min(st.mp, S.mp + Math.floor(heal / 3));
     heal = Math.max(heal, Math.floor(st.hp * (useMeat ? 0.2 : 0.08)));
+    heal = Math.round(heal * (1 + 0.1 * bLv("kitchen")));
     S.hp = Math.min(st.hp, S.hp + heal - (useMeat ? 25 : 10));
     say("Ate " + MATS[useMeat ? "meat" : "wheat"] + ": +" + heal + " HP."); if (world) world.floatText("+" + heal + " HP", "#86efac");
   }
@@ -301,7 +313,7 @@
     if (!ok) return say("Not enough materials.");
     Object.keys(cost).forEach(function (k) { S.mats[k] -= cost[k]; });
     var lv = S.skills.crafting.lv;
-    var roll = Math.random() * 100 + lv * 0.9;
+    var roll = Math.random() * 100 + lv * 0.9 + 2 * bLv("forge");
     var r = roll > 145 ? 4 : roll > 125 ? 3 : roll > 100 ? 2 : roll > 70 ? 1 : 0;
     var item = { t: rc.id, r: r, il: craftIl(), id: S.uid++ };
     if (!addItem(item)) return;
@@ -399,11 +411,114 @@
   }
   function mit(raw, def) { return Math.max(1, Math.round(raw * 100 / (100 + 2 * def))); }
   function startBattle(spec) {
-    battle = { foe: makeFoe(spec), guard: false, over: false, seed: rnd(1, 99999) };
+    battle = { foe: makeFoe(spec), guard: false, over: false, seed: rnd(1, 99999), dg: !!spec.dg };
     battle.log = [spec.boss ? "The " + spec.name + " blocks your path!" : "A " + spec.name + " attacks!"];
     render();
   }
-  function endBattle(res) { battle = null; save(); if (world) world.battleResult(res); tab = "world"; render(); }
+  function endBattle(res) { var dgb = battle && battle.dg; battle = null; save(); if (dgb) return dgResult(res); if (world) world.battleResult(res); tab = "world"; render(); }
+  var ABIL2 = {
+    knight: [{ n: "Whirlwind", lv: 12, c: 10, st: "atk", m: 1.8 }, { n: "Iron Wall", lv: 30, c: 14, heal: 0.25, guard: true }, { n: "Titan's Fury", lv: 60, c: 24, st: "atk", m: 3.4, stun: true }],
+    wizard: [{ n: "Frost Nova", lv: 12, c: 10, st: "mag", m: 2, stun: true }, { n: "Arcane Surge", lv: 30, c: 16, st: "mag", m: 3 }, { n: "Meteor", lv: 60, c: 30, st: "mag", m: 5.2 }],
+    assassin: [{ n: "Poison Blade", lv: 12, c: 8, st: "atk", m: 2 }, { n: "Shadow Step", lv: 30, c: 14, st: "atk", m: 2.8, guard: true }, { n: "Death Mark", lv: 60, c: 26, st: "atk", m: 5 }],
+    ranger: [{ n: "Piercing Shot", lv: 12, c: 8, st: "atk", m: 2.2 }, { n: "Rain of Arrows", lv: 30, c: 16, st: "atk", m: 3.2 }, { n: "Eagle Eye", lv: 60, c: 26, st: "atk", m: 4.8, stun: true }],
+    necromancer: [{ n: "Bone Spear", lv: 12, c: 9, st: "mag", m: 2.2 }, { n: "Life Siphon", lv: 30, c: 16, st: "mag", m: 2.5, drain: 0.8 }, { n: "Army of the Dead", lv: 60, c: 28, st: "mag", m: 4.5, drain: 0.4 }],
+    pirate: [{ n: "Dirty Trick", lv: 12, c: 8, st: "atk", m: 1.6, stun: true }, { n: "Broadside", lv: 30, c: 16, st: "atk", m: 3.2 }, { n: "Kraken Call", lv: 60, c: 28, st: "atk", m: 5 }],
+    farmer: [{ n: "Pitchfork Toss", lv: 12, c: 8, st: "atk", m: 2 }, { n: "Bountiful Meal", lv: 30, c: 14, heal: 0.35 }, { n: "Harvest Moon", lv: 60, c: 26, st: "atk", m: 3.8, heal: 0.2 }],
+    cleric: [{ n: "Radiance", lv: 12, c: 10, st: "mag", m: 2, drain: 0.3 }, { n: "Sanctuary", lv: 30, c: 16, heal: 0.45, guard: true }, { n: "Wrath of Dawn", lv: 60, c: 28, st: "mag", m: 4.5, drain: 0.5 }]
+  };
+  // ---------- NPC story quests ----------
+  var NPC_LORE = {
+    maren: "The reef has stood for a thousand years. Help the town and the town will help you.", tobias: "I keep the gates. Roads beyond are crawling with monsters.",
+    salt: "I sailed past the edge of the map once. Never again. Bring me proof you are brave."
+  };
+  var MAT_BY_BIOME = { village: "herb", forest: "wood", desert: "ore", swamp: "herb", snow: "crystal", ruins: "ore", dungeon: "crystal", castle: "ore", cyber_city: "crystal", research_lab: "crystal", space_colony: "crystal" };
+  function npcState(id) { S.npcq = S.npcq || {}; return S.npcq[id] || (S.npcq[id] = { i: 0, have: 0, on: 0 }); }
+  function npcQuest(n, i) {
+    var L = n.post === "Rivermoor" ? Math.max(1, charLevel(S)) : n.lv, mk = MAT_BY_BIOME[n.biome] || "wood";
+    if (i === 0) return { kind: "kill", need: 5 + Math.floor(L / 6), text: "Defeat " + (5 + Math.floor(L / 6)) + " monsters", gold: 30 + 9 * L };
+    if (i === 1) return { kind: "gather", key: mk, need: 8 + Math.floor(L / 5), text: "Gather " + (8 + Math.floor(L / 5)) + " " + MATS[mk], gold: 40 + 11 * L };
+    return { kind: "elite", need: 2 + Math.floor(L / 25), text: "Defeat " + (2 + Math.floor(L / 25)) + " elite monsters", gold: 70 + 20 * L, item: true };
+  }
+  function npcFind(id) { var l = world ? world.npcs() : []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+  function npcMark(id) {
+    if (!S) return ""; var st = npcState(id), n = npcFind(id); if (!n || st.i >= 3) return "";
+    return st.on ? (st.have >= npcQuest(n, st.i).need ? "?" : "") : "!";
+  }
+  function npcTrack(kind, key, n) {
+    if (!S.npcq || !world) return;
+    Object.keys(S.npcq).forEach(function (id) {
+      var st = S.npcq[id], npc = npcFind(id); if (!npc || !st.on || st.i >= 3) return;
+      var q = npcQuest(npc, st.i); if (q.kind === kind && (!q.key || q.key === key)) st.have = Math.min(q.need, st.have + (n || 1));
+    });
+  }
+  var npcSel = null;
+  function npcTurnIn(n, q, st) {
+    var L = n.post === "Rivermoor" ? Math.max(1, charLevel(S)) : n.lv, gold = Math.round(q.gold * (1 + 0.02 * talRank("fortune")));
+    S.gold += gold; var xp = gainXp("fighting", 20 + 8 * L); say("Quest complete for " + n.name + ": +" + gold + " gold, +" + xp + " xp.");
+    if (q.item) { var it = dropGear(Math.max(L, 1), 2); if (addItem(it)) say("★ " + n.name + " rewards you with " + gearLabel(it) + "!"); }
+    st.i++; st.have = 0; st.on = 0; sfx("win"); save(); render();
+  }
+  function viewNpc() {
+    var n = npcSel, g = el("div", { class: "hr-box hr-wide" });
+    if (!n) { tab = "world"; return g; }
+    var st = npcState(n.id), cv = el("canvas", { "aria-hidden": "true" }); drawHero(cv, n.cls, 96);
+    g.appendChild(el("div", { class: "hr-portrait" }, [cv, el("div", { style: "flex:1" }, [el("h2", { text: n.name }), el("p", { class: "muted", text: n.post + (n.post === "Rivermoor" ? "" : " · Lv " + n.lv + " area") })])]));
+    g.appendChild(el("p", { text: NPC_LORE[n.id] || "Stay sharp out there, traveller. The wild is no place for the careless." }));
+    if (st.i >= 3) g.appendChild(el("p", { class: "muted", text: "\"You have done everything I could ask. The reef is lucky to have you.\"" }));
+    else {
+      var q = npcQuest(n, st.i);
+      g.appendChild(el("h3", { text: "Request " + (st.i + 1) + "/3: " + q.text }));
+      g.appendChild(el("p", { class: "muted", text: "Reward: " + q.gold + " gold" + (q.item ? " and a rare+ item" : "") + "." }));
+      if (!st.on) g.appendChild(el("button", { type: "button", onclick: function () { st.on = 1; st.have = 0; say("Accepted: " + q.text + " (" + n.name + ")."); save(); render(); } }, ["Accept"]));
+      else {
+        g.appendChild(bar("xp", st.have, q.need, st.have + "/" + q.need));
+        if (st.have >= q.need) g.appendChild(el("button", { type: "button", onclick: function () { npcTurnIn(n, q, st); } }, ["Turn in"]));
+      }
+    }
+    g.appendChild(el("div", { style: "margin-top:.5rem" }, [backBtn("Goodbye")]));
+    return el("div", { class: "hr-actions" }, [g]);
+  }
+
+  // ---------- dungeons ----------
+  function dgBoss(lv) { var best = null, bd = 1e9; HeroesWorld.BOSSES.forEach(function (b) { var d = Math.abs(b.lv - lv); if (d < bd) { bd = d; best = b; } }); return best; }
+  function enterDungeon(d) {
+    var gb = dgBoss(d.lv);
+    S.dg = { id: d.id, name: d.name, lv: d.lv, biome: d.biome, rooms: d.rooms, room: 0, boss: gb.id, sprite: gb.sprite, bname: gb.name };
+    say("You step into " + d.name + " (" + d.rooms + " rooms)."); tab = "dungeon"; save(); render();
+  }
+  function dgRoom() {
+    var d = S.dg, last = d.room >= d.rooms - 1, mons = HeroesWorld.MON[d.biome] || HeroesWorld.MON.forest, m = mons[rnd(0, mons.length - 1)];
+    if (last) return { sprite: d.sprite, name: d.name + " Guardian", lv: d.lv + 2, arche: "boss", boss: true, bossId: "dg_" + d.id, biome: d.biome, dg: true };
+    return { sprite: m[0], name: m[1], lv: d.lv + Math.floor(d.room / 2), arche: d.room % 2 ? "elite" : "normal", biome: d.biome, dg: true };
+  }
+  function dgResult(res) {
+    var d = S.dg; if (!d) { tab = "world"; return render(); }
+    if (res === "lose") { S.dg = null; if (world) world.toTown(); tab = "world"; return render(); }
+    if (res === "win") {
+      var L = d.lv;
+      if (d.room % 2 === 1 && d.room < d.rooms - 1) { var g2 = Math.round((20 + 10 * L) * rnd(80, 130) / 100); S.gold += g2; say("Treasure room: +" + g2 + " gold."); if (Math.random() < 0.5) { var it = dropGear(L, 1); if (addItem(it)) say("Treasure: " + gearLabel(it) + "!"); } }
+      d.room++;
+      if (d.room >= d.rooms) {
+        S.gold += Math.round((60 + 25 * L)); gainXp("fighting", 40 + 14 * L); say("★ " + d.name + " cleared!");
+        if (S.world) S.world.dep["d" + d.id] = Date.now();
+        S.dg = null; sfx("win"); tab = "world"; save(); return render();
+      }
+    }
+    tab = "dungeon"; save(); render();
+  }
+  function viewDungeon() {
+    var d = S.dg; if (!d) { tab = "world"; return viewWorld(); }
+    var st = stats(S), last = d.room >= d.rooms - 1;
+    return el("div", { class: "hr-actions" }, [el("div", { class: "hr-box hr-wide" }, [
+      el("h2", { text: d.name + " · Lv " + d.lv }),
+      el("p", { class: "muted", text: "Room " + (d.room + 1) + " of " + d.rooms + (last ? " — the Guardian awaits!" : d.room % 2 ? " — an elite guards this room." : "") }),
+      bar("hp", S.hp, st.hp, "HP"), bar("mp", S.mp, st.mp, "MP"),
+      el("div", { class: "hr-cmds", style: "margin-top:.5rem" }, [
+        el("button", { type: "button", onclick: function () { startBattle(dgRoom()); } }, [last ? "Face the Guardian" : "Enter next room"]),
+        el("button", { type: "button", onclick: function () { eat(); save(); render(); } }, ["Eat"]),
+        el("button", { type: "button", onclick: function () { S.dg = null; tab = "world"; say("You leave " + d.name + "."); save(); render(); } }, ["Leave dungeon"])])
+    ])]);
+  }
   function foeHit(raw) { return mit(raw, battle.foe.arm); }
   function playerAct(kind) {
     var st = stats(S), cl = CLASSES[S.cls], f = battle.foe, b = battle;
@@ -425,6 +540,16 @@
       else if (a === "pirate") { d = foeHit(Math.round(st.atk * 1.5)) + foeHit(Math.round(st.atk * 1.5)); f.hp -= d; out.push("Cutlass Flurry! " + d + " damage."); }
       else if (a === "farmer") { d = foeHit(Math.round(st.atk * 1.5)); f.hp -= d; S.hp = Math.min(st.hp, S.hp + 8 + Math.floor(st.hp * 0.04)); out.push("Harvest Swing! " + d + " damage, healed."); }
       else { d = foeHit(Math.round(st.mag * 1.6)); f.hp -= d; var h = Math.floor(d / 2); S.hp = Math.min(st.hp, S.hp + h); out.push("Holy Smite! " + d + " damage, healed " + h + "."); }
+    } else if (kind.charAt(0) === "x") {
+      var A = (ABIL2[S.cls] || [])[+kind.charAt(1)];
+      if (!A || charLevel(S) < A.lv || S.mp < A.c) return;
+      S.mp -= A.c; b.abil = S.cls; var xd = 0, bits = [];
+      if (A.m) { xd = foeHit(Math.round(st[A.st] * A.m * rnd(92, 108) / 100)); f.hp -= xd; bits.push(xd + " damage"); }
+      if (A.drain) { var dh = Math.floor(xd * A.drain); S.hp = Math.min(st.hp, S.hp + dh); bits.push("healed " + dh); }
+      if (A.heal) { var hh = Math.floor(st.hp * A.heal); S.hp = Math.min(st.hp, S.hp + hh); bits.push("healed " + hh); }
+      if (A.stun) { f.stun = true; bits.push("foe stunned"); }
+      if (A.guard) b.guard = true;
+      out.push(A.n + "! " + bits.join(", ") + ".");
     } else if (kind === "guard") {
       b.guard = true; out.push("You brace for impact.");
     } else if (kind === "flee") {
@@ -435,7 +560,7 @@
     if (b.abil && b.popFoe) b.crit = true;
     if (b.popFoe) sfx("hit");
     var now = Date.now();
-    if (kind === "attack" || kind === "ability") { fx.hero = { state: "attack", t: now }; fx.foe = { state: "hurt", t: now + 300 }; }
+    if (kind === "attack" || kind === "ability" || kind.charAt(0) === "x") { fx.hero = { state: "attack", t: now }; fx.foe = { state: "hurt", t: now + 300 }; }
     if (f.hp <= 0) return winBattle(out);
     if (f.stun) { f.stun = false; out.push(f.def.name + " is stunned."); }
     else {
@@ -463,7 +588,7 @@
   }
   function winBattle(out) {
     var f = battle.foe.def, L = f.lv, m = ARCH_M[f.arche] || ARCH_M.normal;
-    var gold = Math.round((4 + 2.2 * L) * m.gold);
+    var gold = Math.round((4 + 2.2 * L) * m.gold * (1 + 0.02 * talRank("fortune")));
     S.gold += gold; sfx("win");
     var xp = gainXp("fighting", Math.round((8 + 3 * L) * m.xp));
     if (BEASTS.test(f.sprite)) gainXp("hunting", Math.round((8 + 3 * L) * m.xp * 0.5));
@@ -475,17 +600,18 @@
     if (f.boss) {
       S.bosses = S.bosses || {};
       var kills = S.bosses[f.bossId] || 0, uq = BOSS_DROPS[f.bossId] || [], item;
-      if (kills < uq.length) item = { t: uq[kills], r: 4, il: L, id: S.uid++ };
+      if (battle.dg && S.dg) { var duq = BOSS_DROPS[S.dg.boss] || []; item = duq.length && Math.random() < 0.3 ? { t: duq[rnd(0, duq.length - 1)], r: 4, il: L, id: S.uid++ } : dropGear(L, 3); }
+      else if (kills < uq.length) item = { t: uq[kills], r: 4, il: L, id: S.uid++ };
       else if (uq.length && Math.random() < 0.35) item = { t: uq[rnd(0, uq.length - 1)], r: 4, il: L, id: S.uid++ };
       else item = dropGear(L, 2);
       if (addItem(item, out)) out.push("Boss trophy: " + gearLabel(item) + "!");
       S.bosses[f.bossId] = kills + 1;
-      if (world) { world.toast("★ " + f.name + " defeated! " + gearLabel(item)); world.burst("magic", 24); }
-    } else if (Math.random() < (f.arche === "elite" ? 0.35 : 0.1)) {
+      if (world && !battle.dg) { world.toast("★ " + f.name + " defeated! " + gearLabel(item)); world.burst("magic", 24); }
+    } else if (Math.random() < (f.arche === "elite" ? 0.35 : 0.1) * (1 + 0.02 * talRank("fortune"))) {
       var it = dropGear(L, f.arche === "elite" ? 1 : 0);
       if (addItem(it, out)) out.push("Drop: " + gearLabel(it) + "!");
     }
-    S.kills++; S.dex = S.dex || {}; S.dex[f.sprite] = S.dex[f.sprite] || { n: f.name, k: 0, lv: 0 }; S.dex[f.sprite].k++; S.dex[f.sprite].lv = Math.max(S.dex[f.sprite].lv, L);
+    S.kills++; npcTrack("kill", null, 1); if (f.arche === "elite") npcTrack("elite", null, 1); S.dex = S.dex || {}; S.dex[f.sprite] = S.dex[f.sprite] || { n: f.name, k: 0, lv: 0 }; S.dex[f.sprite].k++; S.dex[f.sprite].lv = Math.max(S.dex[f.sprite].lv, L);
     out.forEach(say);
     endBattle("win");
   }
@@ -501,6 +627,8 @@
     healer: { n: "Healer's Hut", d: "Free full heal (any level).", g: 150 },
     hall: { n: "Training Hall", d: "+3% skill XP per level.", g: 300 },
     library: { n: "Library", d: "+2 crafted item level per level.", g: 300 },
+    forge: { n: "Forge", d: "-6% blacksmith upgrade cost and +2 craft quality roll per level.", g: 250 },
+    kitchen: { n: "Kitchen", d: "Eating restores +10% more per level.", g: 200 },
     stable: { n: "Stable", d: "+20% companion stats per level.", g: 200 }
   };
   var BUILD_MAX = 5, STORE_H = 8;
@@ -510,12 +638,12 @@
   function canPay(c) { return S.gold >= c.gold && (S.mats.wood || 0) >= c.wood && (S.mats.ore || 0) >= c.ore; }
   function pay(c) { S.gold -= c.gold; S.mats.wood -= c.wood; S.mats.ore -= c.ore; }
   function costText(c) { return c.gold + "g" + (c.wood ? ", " + c.wood + " wood" : "") + (c.ore ? ", " + c.ore + " ore" : ""); }
-  function lotUnits(l) { var B = l && BUILD[l.t]; return B && B.rate ? Math.floor(Math.min(STORE_H * 3600000, Date.now() - l.last) / 3600000 * B.rate * l.lv) : 0; }
+  function lotUnits(l) { var B = l && BUILD[l.t], w = (l && l.w) || 0; return B && B.rate ? Math.floor(Math.min((STORE_H + 2 * w) * 3600000, Date.now() - l.last) / 3600000 * B.rate * l.lv * (1 + 0.25 * w)) : 0; }
   function lotInfo(i) {
     var l = lots()[i];
     if (!l) return { t: null };
     var u = lotUnits(l);
-    return { t: l.t, lv: l.lv, ready: u >= 5, busy: !!BUILD[l.t].rate && u < 5 };
+    return { t: l.t, lv: l.lv, w: l.w || 0, ready: u >= 5, busy: !!BUILD[l.t].rate && u < 5 };
   }
   function collect(l) {
     var u = lotUnits(l), parts = {};
@@ -587,7 +715,7 @@
   }
   var MAX_UP = 5, MAX_CAP = 60;
   var GEAR_STORE = ["sword", "staff", "dagger", "bow", "mace", "shield", "hat", "hood", "helm", "robe", "leathervest", "mail", "boots", "greaves", "ring", "ringpow"];
-  function upgradeCost(item) { var n = (item.up || 0) + 1, il = item.il || 1; return { gold: Math.round(40 * n * (1 + item.r) * (1 + il / 12)), ore: 2 * n * (1 + Math.floor(il / 15)) }; }
+  function upgradeCost(item) { var n = (item.up || 0) + 1, il = item.il || 1; return { gold: Math.round(40 * n * (1 + item.r) * (1 + il / 12) * Math.max(0.5, 1 - 0.06 * bLv("forge"))), ore: 2 * n * (1 + Math.floor(il / 15)) }; }
   function upgradeItem(item) {
     var c = upgradeCost(item);
     if (!inTown() || (item.up || 0) >= MAX_UP || S.gold < c.gold || (S.mats.ore || 0) < c.ore) return;
@@ -706,6 +834,15 @@
       left.appendChild(bar("xp", sk.lv >= SKILL_CAP ? 1 : sk.xp, sk.lv >= SKILL_CAP ? 1 : xpNeeded(sk.lv), k[0].toUpperCase() + k.slice(1) + " Lv " + sk.lv + (bn ? " (x" + bn + ")" : "")));
     });
 
+    left.appendChild(el("h3", { text: "Talents (" + talPoints() + " points)", style: "margin-top:.75rem" }));
+    left.appendChild(el("p", { class: "muted", text: "1 point per 2 character levels. Max rank " + TAL_MAX + ". Class abilities unlock at levels 12, 30 and 60." }));
+    TALENTS.forEach(function (t) {
+      var r = talRank(t.id);
+      left.appendChild(el("div", { class: "hr-cmds", style: "align-items:center;margin:.15rem 0" }, [el("span", { text: t.n + " " + r + "/" + TAL_MAX + " · " + t.d }),
+        el("button", { type: "button", disabled: !talPoints() || r >= TAL_MAX, onclick: function () { S.tal = S.tal || {}; S.tal[t.id] = r + 1; clampVitals(); save(); render(); } }, ["+"])]));
+    });
+    var respec = 50 * charLevel(S);
+    if (talSpent()) left.appendChild(el("button", { type: "button", disabled: S.gold < respec, onclick: function () { S.gold -= respec; S.tal = {}; say("Talents reset."); save(); render(); } }, ["Reset talents (" + respec + "g)"]));
     var slots = el("div", { class: "hr-slots" });
     SLOTS.forEach(function (slot) {
       var it = S.eq[slot];
@@ -742,24 +879,41 @@
         g.appendChild(el("div", { class: "hr-box" }, [cv, el("h3", { text: B.n }), el("p", { class: "muted", text: B.d }), el("p", { class: "muted", text: "Cost: " + costText(c) }),
           el("button", { type: "button", disabled: !canPay(c), onclick: function () { build(i, t); } }, ["Build"])]));
       });
+      g.appendChild(decorBox());
       return g;
     }
     var B = BUILD[l.t], u = lotUnits(l), up = bCost(l.t, l.lv + 1);
     g.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: B.n + " · Level " + l.lv }), el("p", { class: "muted", text: B.d }),
       B.rate ? el("p", { class: "muted", text: "Makes about " + B.rate * l.lv + " per hour (stores up to " + STORE_H + "h). Waiting: " + u + "." }) : null,
+      B.rate ? el("p", { class: "muted", text: "Workers: " + (l.w || 0) + "/3 (each +25% output, +2h storage)" }) : null,
+      B.rate && (l.w || 0) < 3 ? el("button", { type: "button", disabled: S.gold < wCost(l), onclick: function () { S.gold -= wCost(l); l.w = (l.w || 0) + 1; say("A worker joins your " + B.n + "."); sfx("buy"); save(); render(); } }, ["Hire worker (" + wCost(l) + "g)"]) : null,
       B.rate ? el("button", { type: "button", disabled: u < 1, onclick: function () { var t = collect(l); say("Collected " + t + "."); save(); render(); } }, ["Collect"]) : null,
       l.t === "healer" ? el("button", { type: "button", onclick: function () { var st = stats(S); S.hp = st.hp; S.mp = st.mp; say("The healer restores you."); sfx("win"); save(); render(); } }, ["Heal fully (free)"]) : null,
       el("button", { type: "button", disabled: l.lv >= BUILD_MAX || !canPay(up), onclick: function () { upgradeLot(i); } }, [l.lv >= BUILD_MAX ? "Max level" : "Upgrade (" + costText(up) + ")"]),
       el("button", { type: "button", onclick: function () { if (confirm("Demolish this building? Nothing is refunded.")) { lots()[i] = null; save(); render(); } } }, ["Demolish"])]));
+    g.appendChild(decorBox());
     return g;
+  }
+  function wCost(l) { return 150 * Math.pow((l.w || 0) + 1, 2); }
+  var DECOR = [["well", "Stone Well"], ["lamp", "Lamp Post"], ["statue", "Hero Statue"], ["fountain", "Fountain"], ["cherry", "Cherry Tree"], ["flag", "Banner"]];
+  function decorList() { return (S && S.base && S.base.decor) || []; }
+  function decorBox() {
+    var owned = decorList(), cost = 250 * (owned.length + 1);
+    var box = el("div", { class: "hr-box hr-wide" }, [el("h3", { text: "Homestead decorations (" + owned.length + "/" + DECOR.length + ")" }), el("p", { class: "muted", text: "Each decoration adds +1% skill XP. Next one costs " + cost + "g. They appear south of your plots." })]);
+    var row = el("div", { class: "hr-cmds" });
+    DECOR.forEach(function (d) {
+      if (owned.indexOf(d[0]) >= 0) { row.appendChild(el("span", { class: "muted", text: d[1] + " ✓" })); return; }
+      row.appendChild(el("button", { type: "button", disabled: S.gold < cost, onclick: function () { S.gold -= cost; S.base.decor = owned.concat([d[0]]); say("★ Placed a " + d[1] + " at your homestead."); sfx("win"); save(); render(); } }, [d[1]]));
+    });
+    box.appendChild(row); return box;
   }
 
   function viewShop() {
-    var sec = shopSec, show = function (s) { return !sec || sec === s; }, g = el("div", { class: "hr-actions" });
+    var sec = shopSec, main = !world || world.atMain(), show = function (s) { return (!sec || sec === s) && (main || s === "market" || s === "inn"); }, g = el("div", { class: "hr-actions" });
     if (!inTown()) return el("div", { class: "hr-box" }, [el("h3", { text: "The shops are in Rivermoor Town" }), el("p", { class: "muted", text: "Walk to the town in the middle of the world, or fast travel there now." }),
       el("button", { type: "button", onclick: function () { world.toTown(); tab = "world"; render(); } }, ["Fast travel to town"])]);
     if (sec) g.appendChild(el("div", { class: "hr-box hr-wide" }, [el("h3", { text: { market: "Market", armory: "Armory", smith: "Blacksmith", inn: "The Inn" }[sec] + " · Gold: " + S.gold }), backBtn("Leave")]));
-    else g.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: "Gold: " + S.gold }), el("p", { class: "muted", text: "Or walk into a shop in town." })]));
+    else g.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: "Gold: " + S.gold }), el("p", { class: "muted", text: main ? "Or walk into a shop in town." : "Outposts sell supplies and beds. Smith and armory are in Rivermoor." })]));
     if (show("market")) {
       g.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: "Food" }),
         el("button", { type: "button", onclick: function () { if (S.gold >= 10) { S.gold -= 10; addMat("meat", 1); sfx("buy"); save(); render(); } }, disabled: S.gold < 10 }, ["Buy Meat (10g)"])]));
@@ -839,6 +993,11 @@
       el("button", { type: "button", onclick: function () { playerAct("guard"); } }, ["Guard"]),
       el("button", { type: "button", onclick: function () { playerAct("flee"); } }, ["Flee"])
     ]);
+    var gi = 2;
+    (ABIL2[S.cls] || []).forEach(function (A, i) {
+      var open = charLevel(S) >= A.lv;
+      cmds.insertBefore(el("button", { type: "button", disabled: !open || S.mp < A.c, onclick: function () { playerAct("x" + i); } }, [open ? A.n + " (" + A.c + " MP)" : "Locked (Lv " + A.lv + ")"]), cmds.children[gi++]);
+    });
     var log = el("div", { "aria-live": "polite" }, b.log.map(function (l) { return el("p", { text: l, style: "margin:.1rem 0" }); }));
     return el("div", { class: "hr-box hr-battle" }, [
       el("h2", { text: "Battle: " + f.def.name + " (Lv " + f.def.lv + ")" }),
@@ -875,7 +1034,7 @@
     top.appendChild(tools);
     top.appendChild(el("button", { type: "button", onclick: function () { if (confirm("Delete this hero and start over?")) { localStorage.removeItem(SAVE_KEY); S = null; logLines = []; render(); } } }, ["New hero"]));
     app.appendChild(top);
-    app.appendChild(tab === "sheet" ? viewSheet() : tab === "craft" ? viewCraft() : tab === "quests" ? viewQuests() : tab === "shop" ? viewShop() : tab === "lot" ? viewLot() : viewWorld());
+    app.appendChild(tab === "sheet" ? viewSheet() : tab === "craft" ? viewCraft() : tab === "quests" ? viewQuests() : tab === "shop" ? viewShop() : tab === "lot" ? viewLot() : tab === "npc" ? viewNpc() : tab === "dungeon" ? viewDungeon() : viewWorld());
     if (!S.tutDone) app.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: "Welcome, hero!" }), el("p", { class: "muted", text: "Walk with arrow keys or WASD (on phones use the joystick, or tap the map). Press E to chop, mine, harvest, open chests and enter shops. Touch roaming monsters to fight, rest at campfires, and build on your Homestead east of town. Bosses guard the far corners and drop unique legendary gear." }),
       el("button", { type: "button", onclick: function () { S.tutDone = 1; save(); render(); } }, ["Got it"])]));
     logEl = el("div", { class: "hr-box hr-log", role: "log", "aria-live": "polite" });
@@ -896,7 +1055,7 @@
       pack: PACK, save: function () { return S; }, cls: function () { return S ? S.cls : "knight"; },
       hud: function () { var st = stats(S); return { hp: S.hp, hpMax: st.hp, mp: S.mp, mpMax: st.mp, lv: charLevel(S), gold: S.gold, saved: lastSave, quests: ((S.quests && S.quests.list) || []).filter(function (q) { return !q.done; }).map(function (q) { return { t: q.text.length > 18 ? q.text.slice(0, 17) + "…" : q.text, have: q.have, need: q.need }; }) }; },
       lotInfo: lotInfo, onLot: onLot, onEat: function () { eat(); save(); refreshLog(); },
-      onFight: startBattle,
+      onFight: startBattle, decor: decorList, npcMark: npcMark, onNpc: function (n) { npcSel = n; tab = "npc"; render(); }, onDungeon: enterDungeon,
       onBuilding: function (id) {
         if (id === "workshop") tab = "craft"; else if (id === "board") tab = "quests"; else { tab = "shop"; shopSec = id; }
         render();
@@ -905,7 +1064,7 @@
       onGather: function (kind, zl) {
         var skill = kind === "herb" || kind === "wheat" ? "farming" : "gathering", lv = S.skills[skill].lv;
         var n = rnd(1, 2 + Math.floor(lv / 4)) * (1 + Math.floor(zl / 25));
-        addMat(kind, n); var xp = gainXp(skill, 8 + 2.5 * zl); save();
+        addMat(kind, n); npcTrack("gather", kind, n); var xp = gainXp(skill, 8 + 2.5 * zl); save();
         return { text: "+" + n + " " + MATS[kind] + "  +" + xp + "xp", color: "#fde68a" };
       },
       onChest: function (zl) {

@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   var SPX = 99.5, SPY = 65.5, W = 192, H = 128, TX = 96, TY = 64, SAFE = 14, TS = 32, VW = 16, VH = 10, CS = 16, CW = W / CS, CH = H / CS;
-  var HOME = { x: 114, y: 57, cols: 4, rows: 3 };
+  var HOME = { x: 114, y: 57, cols: 4, rows: 4 };
   var BIOMES = ["village", "forest", "desert", "swamp", "snow", "ruins", "dungeon", "castle", "cyber_city", "research_lab", "space_colony"];
   var ZONE_NAMES = { village: "Rivermoor Fields", forest: "Greenreef Forest", desert: "Sunscar Desert", swamp: "Murkfen Swamp", snow: "Frostpeak Tundra", ruins: "Forgotten Ruins", dungeon: "Hollow Depths", castle: "Ashen Citadel", cyber_city: "Neon Ruins", research_lab: "Silent Laboratory", space_colony: "Moonbase Outskirts" };
   var MAPCOL = { village: "#4d8f3a", forest: "#2f6b2f", desert: "#d9b45f", swamp: "#4b5d3a", snow: "#dbe9f4", ruins: "#8a8f6a", dungeon: "#4a4358", castle: "#7a3a3a", cyber_city: "#3b3f8f", research_lab: "#3f8f8a", space_colony: "#8f8f9f" };
@@ -56,7 +56,12 @@
     { id: "board", label: "Quest Board", spr: "house_large_manor", x: 104, y: 71 }
   ];
   var DECO = [["house_small_cottage", 80, 62], ["house_small_thatch", 80, 68], ["house_small_log", 112, 62], ["house_small_stone", 112, 68], ["shop_bakery", 81, 56], ["shop_potion", 111, 56]];
-  var LOT_SPR = { farm: "farm_barn", lumber: "house_small_log", mine: "blacksmith_dwarven", lodge: "inn_lodge", workshop: "blacksmith_forge", store: "farm_granary", healer: "tower_druid", hall: "castle_royal", library: "tower_arcane", stable: "farm_stable" };
+  var LOT_SPR = { farm: "farm_barn", lumber: "house_small_log", mine: "blacksmith_dwarven", lodge: "inn_lodge", workshop: "shop_general", store: "farm_granary", healer: "tower_druid", hall: "castle_royal", library: "tower_arcane", stable: "farm_stable", forge: "blacksmith_forge", kitchen: "shop_bakery" };
+  var POSTS = [["Greenreef Post", 2, 32], ["Sunscar Oasis", 42, -4], ["Frostpeak Lodge", -28, -38], ["Dustwind Fort", -52, 8], ["Skyhold Harbor", 66, 22], ["Neonhaven", -78, -2], ["Starport Alpha", 82, -12]];
+  var POST_NPC = [["Ranger Willa", "ranger"], ["Trader Qasim", "farmer"], ["Sage Ilvane", "wizard"], ["Scout Mirren", "assassin"], ["Captain Rook", "pirate"], ["Bonewright Edda", "necromancer"], ["Sister Alva", "cleric"]];
+  var TOWN_NPC = [["maren", "Elder Maren", "cleric", 99, 62], ["tobias", "Guard Tobias", "knight", 93, 67], ["salt", "Old Salt", "pirate", 101, 67]];
+  var DUNGEONS = [["Mossy Burrow", -22, 14, 3], ["Sunken Crypt", 22, -28, 4], ["Frostbite Cavern", -30, -52, 4], ["Scorched Vault", 44, 12, 5], ["Bone Catacombs", -45, 20, 5], ["Ashen Undercroft", 62, 0, 6], ["Neon Undercity", -70, -12, 6], ["The Void Rift", 80, 28, 7]];
+  var DG_CD = 900000;
   var NODE_RESPAWN = 90000, CHEST_RESPAWN = 600000, BOSS_RESPAWN = 300000, MON_RESPAWN = 45000;
   var PCOL = { wood: ["#92400e", "#b45309", "#d97706"], ore: ["#9ca3af", "#e5e7eb", "#6b7280"], herb: ["#4ade80", "#16a34a", "#bbf7d0"], wheat: ["#fde047", "#eab308", "#fef08a"], crystal: ["#67e8f9", "#a5f3fc", "#e0f2fe"], hit: ["#ffffff", "#fde68a", "#fca5a5"], coin: ["#fbbf24", "#fde68a"], magic: ["#c084fc", "#e9d5ff"] };
   var ARCH = ["weak", "weak", "normal", "normal", "normal", "normal", "normal", "tank", "glass", "elite"];
@@ -76,7 +81,7 @@
     var rnd = mulberry(20240611), g = {};
     g.biome = new Uint8Array(W * H); g.blk = new Uint8Array(W * H); g.ground = new Uint8Array(W * H); g.deco = new Uint8Array(W * H);
     g.water = new Uint8Array(W * H); g.keep = new Uint8Array(W * H);
-    g.props = []; g.nodes = []; g.chests = []; g.camps = []; g.bosses = []; g.buildings = []; g.mons = []; g.lots = [];
+    g.dungeons = []; g.npcs = []; g.props = []; g.nodes = []; g.chests = []; g.camps = []; g.bosses = []; g.buildings = []; g.mons = []; g.lots = [];
     var cells = [], i, x, y;
     for (var cy = 0; cy < CH; cy++) for (var cx = 0; cx < CW; cx++) {
       var px = cx * CS + 2 + rnd() * (CS - 4), py = cy * CS + 2 + rnd() * (CS - 4), d = Math.sqrt((px - TX) * (px - TX) + (py - TY) * (py - TY));
@@ -115,6 +120,8 @@
         markKeep(cx2, cy2, 3);
       }
     });
+    POSTS.forEach(function (p, pi2) { var qx = TX + p[1], qy = TY + p[2]; g.camps.push({ id: "post" + pi2, x: qx, y: qy, name: p[0], st: true }); markKeep(qx, qy, 8); });
+    DUNGEONS.forEach(function (d, di) { var qx = TX + d[1], qy = TY + d[2]; g.dungeons.push({ id: "dg" + di, name: d[0], x: qx, y: qy, rooms: d[3] }); markKeep(qx, qy, 3); });
     function markKeep(cx, cy, rad) { for (var yy = Math.floor(cy - rad); yy <= cy + rad; yy++) for (var xx = Math.floor(cx - rad); xx <= cx + rad; xx++) if (xx >= 0 && yy >= 0 && xx < W && yy < H) g.keep[yy * W + xx] = 1; }
     // vertex grid for secondary terrain (autotile corners)
     var secv = new Uint8Array((W + 1) * (H + 1));
@@ -147,6 +154,8 @@
     // clear the lairs
     g.bosses.forEach(function (b) { for (var yy = Math.floor(b.y) - 3; yy <= b.y + 3; yy++) for (var xx = Math.floor(b.x) - 3; xx <= b.x + 3; xx++) { var q = yy * W + xx; g.blk[q] = 0; g.water[q] = 0; g.deco[q] = 0; } });
     g.camps.forEach(function (c) { for (var yy = c.y - 2; yy <= c.y + 2; yy++) for (var xx = c.x - 2; xx <= c.x + 2; xx++) { var q = yy * W + xx; g.blk[q] = 0; g.water[q] = 0; g.deco[q] = 0; } });
+    g.camps.forEach(function (c) { if (c.st) for (var yy = c.y - 6; yy <= c.y + 4; yy++) for (var xx = c.x - 7; xx <= c.x + 7; xx++) { var q = yy * W + xx; g.blk[q] = 0; g.water[q] = 0; g.deco[q] = 0; } });
+    g.dungeons.forEach(function (d) { for (var yy = d.y - 2; yy <= d.y + 2; yy++) for (var xx = d.x - 2; xx <= d.x + 2; xx++) { var q = yy * W + xx; g.blk[q] = 0; g.water[q] = 0; g.deco[q] = 0; } });
     g.props = g.props.filter(function (p) { return !g.bosses.some(function (b) { return Math.abs(p.x - b.x) <= 3 && Math.abs(p.y - b.y) <= 3; }) && !g.camps.some(function (c) { return Math.abs(p.x - c.x) <= 2 && Math.abs(p.y - c.y) <= 2; }); });
     // buildings (size known from the art pack)
     var SZ = { blacksmith_forge: [128, 96], shop_armory: [96, 96], shop_general: [96, 96], inn_tavern: [160, 128], tower_arcane: [64, 160], house_large_manor: [128, 128], house_small_cottage: [96, 96], house_small_thatch: [96, 96], house_small_log: [96, 96], house_small_stone: [96, 96], shop_bakery: [96, 96], shop_potion: [96, 96] };
@@ -157,6 +166,12 @@
       o.door = interactive; g.buildings.push(o);
     }
     TOWN.forEach(function (t) { addBuilding({ id: t.id, label: t.label, spr: t.spr, x: t.x, y: t.y }, true); });
+    g.camps.forEach(function (c, ci3) {
+      if (!c.st) return;
+      addBuilding({ id: "market", label: "Market", spr: "shop_general", x: c.x - 4, y: c.y - 1 }, true); addBuilding({ id: "inn", label: "The Inn", spr: "inn_tavern", x: c.x + 5, y: c.y - 1 }, true);
+      var pn = POST_NPC[+c.id.slice(4)]; g.npcs.push({ id: "np" + c.id.slice(4), name: pn[0], cls: pn[1], x: c.x + 2.5, y: c.y + 1.5, post: c.name });
+    });
+    TOWN_NPC.forEach(function (n) { g.npcs.push({ id: n[0], name: n[1], cls: n[2], x: n[3] + 0.5, y: n[4] + 0.5, post: "Rivermoor" }); });
     DECO.forEach(function (d) { addBuilding({ spr: d[0], x: d[1], y: d[2] }, false); });
     g.fountain = { x: TX, y: TY }; g.blk[TY * W + TX] = 1; g.blk[TY * W + TX - 1] = 1; g.blk[(TY - 1) * W + TX] = 1; g.blk[(TY - 1) * W + TX - 1] = 1;
     // homestead lots
@@ -189,6 +204,8 @@
       g.mons.push({ i: g.mons.length, x: x + 0.5, y: y + 0.5, hx: x + 0.5, hy: y + 0.5, sprite: md[0], name: md[1], lv: lv, arche: ARCH[Math.floor(rnd() * ARCH.length)], dead: 0, ignore: 0, wt: 0, tx: 0, ty: 0, face: 1, chase: false });
     }
     pool = null;
+    g.npcs.forEach(function (n) { n.lv = Math.max(1, lvAt(Math.floor(n.x), Math.floor(n.y))); n.biome = BIOMES[g.biome[Math.floor(n.y) * W + Math.floor(n.x)]]; });
+    g.dungeons.forEach(function (d) { d.lv = Math.max(1, lvAt(d.x, d.y)); d.biome = BIOMES[g.biome[d.y * W + d.x]]; });
     return g;
   }
 
@@ -246,8 +263,10 @@
     function boxBlocked(x, y) { return blocked(x - 0.26, y - 0.12) || blocked(x + 0.26, y - 0.12) || blocked(x - 0.26, y + 0.12) || blocked(x + 0.26, y + 0.12); }
     function zone() {
       var tx = Math.max(0, Math.min(W - 1, Math.floor(hero.x))), ty = Math.max(0, Math.min(H - 1, Math.floor(hero.y))), b = BIOMES[G.biome[ty * W + tx]];
-      var d = Math.sqrt((hero.x - TX) * (hero.x - TX) + (hero.y - TY) * (hero.y - TY)), inTown = d < 13.5, home = inHomeRect(hero.x, hero.y);
-      return { biome: b, lv: inTown || home ? 1 : lvAt(tx, ty), name: inTown ? "Rivermoor Town" : home ? "Your Homestead" : ZONE_NAMES[b], town: inTown, home: home, safe: d < SAFE || home };
+      var d = Math.sqrt((hero.x - TX) * (hero.x - TX) + (hero.y - TY) * (hero.y - TY)), main = d < 13.5, home = inHomeRect(hero.x, hero.y), post = null;
+      for (var pi3 = 0; pi3 < G.camps.length; pi3++) { var pc = G.camps[pi3]; if (pc.st && Math.abs(hero.x - pc.x) < 9 && Math.abs(hero.y - pc.y) < 7) { post = pc; break; } }
+      var inTown = main || !!post;
+      return { biome: b, lv: main || home ? 1 : lvAt(tx, ty), name: main ? "Rivermoor Town" : post ? post.name : home ? "Your Homestead" : ZONE_NAMES[b], town: inTown, main: main, home: home, safe: d < SAFE || home || !!post };
     }
     function inHomeRect(x, y) { return x >= HOME.x - 1 && x < HOME.x + HOME.cols * 4 + 1 && y >= HOME.y - 1 && y < HOME.y + HOME.rows * 4 + 1; }
     function dep(key, ms) { var t = S.world.dep[key]; if (!t) return false; if (Date.now() - t > ms) { delete S.world.dep[key]; return false; } return true; }
@@ -299,6 +318,8 @@
       G.camps.forEach(function (c) { if (Math.abs(c.x + 0.5 - hx) < 3 && Math.abs(c.y + 0.5 - hy) < 3) out.push({ t: "camp", e: c, x: c.x + 0.5, y: c.y + 0.5, r: 1.6 }); });
       G.bosses.forEach(function (b) { if (Math.abs(b.x - hx) < 3 && Math.abs(b.y - hy) < 3 && !dep("b" + b.id, BOSS_RESPAWN)) out.push({ t: "boss", e: b, x: b.x + 0.5, y: b.y + 0.5, r: 2.2 }); });
       G.buildings.forEach(function (b) { if (b.door && Math.abs(b.x + 0.5 - hx) < 3 && Math.abs(b.y + 0.5 - hy) < 3) out.push({ t: "door", e: b, x: b.x + 0.5, y: b.y + 0.5, r: 1.6 }); });
+      G.npcs.forEach(function (n) { if (Math.abs(n.x - hx) < 3 && Math.abs(n.y - hy) < 3) out.push({ t: "npc", e: n, x: n.x, y: n.y, r: 1.8 }); });
+      G.dungeons.forEach(function (d) { if (Math.abs(d.x + 0.5 - hx) < 3 && Math.abs(d.y + 0.5 - hy) < 3) out.push({ t: "dungeon", e: d, x: d.x + 0.5, y: d.y + 0.5, r: 1.8 }); });
       G.lots.forEach(function (l) { if (Math.abs(l.x + 0.5 - hx) < 3 && Math.abs(l.y + 0.5 - hy) < 3) out.push({ t: "lot", e: l, x: l.x + 0.5, y: l.y + 0.5, r: 1.6 }); });
       return out;
     }
@@ -308,6 +329,8 @@
       if (en.t === "camp") return "Rest at camp";
       if (en.t === "boss") return "Challenge " + en.e.def.name + " (Lv " + en.e.def.lv + ")";
       if (en.t === "door") return "Enter " + en.e.label;
+      if (en.t === "npc") return "Talk to " + en.e.name + (opts.npcMark(en.e.id) ? " " + opts.npcMark(en.e.id) : "");
+      if (en.t === "dungeon") return dep("d" + en.e.id, DG_CD) ? en.e.name + " (recovering)" : "Enter " + en.e.name + " (Lv " + en.e.lv + ")";
       var info = opts.lotInfo(en.e.i);
       return info && info.t ? (info.ready ? "Collect from lot " : "Manage lot ") + (en.e.i + 1) : "Build on lot " + (en.e.i + 1);
     }
@@ -328,6 +351,8 @@
         var b = en.e.def; pend = { boss: en.e };
         opts.onFight({ sprite: b.sprite, name: b.name, lv: b.lv, arche: "boss", boss: true, bossId: b.id, biome: b.biome });
       } else if (en.t === "door") opts.onBuilding(en.e.id);
+      else if (en.t === "npc") opts.onNpc(en.e);
+      else if (en.t === "dungeon") { if (dep("d" + en.e.id, DG_CD)) toast(en.e.name + " is quiet. Come back later."); else { S.world.wp[en.e.id] = 1; opts.onDungeon(en.e); } }
       else opts.onLot(en.e.i);
       hero.dir = en.y < hero.y - 0.5 ? 1 : 0;
       if (hero.act) faceTo(en.x, en.y);
@@ -456,6 +481,9 @@
       items.push({ y: TY + 1, f: function () { var fi = im("props/fountain.png"); if (ok(fi)) cx.drawImage(fi, Math.floor(TX * TS - 32 - camx), Math.floor(TY * TS - 32 - camy)); } });
       G.bosses.forEach(function (b) { if (vis(b.x * TS, b.y * TS) && !dep("b" + b.id, BOSS_RESPAWN)) items.push({ y: b.y + 0.5, f: function () { drawBoss(b, camx, camy, t); } }); });
       for (k = 0; k < G.mons.length; k++) { e = G.mons[k]; if (!e.dead && vis(e.x * TS, e.y * TS)) items.push({ y: e.y, f: (function (e) { return function () { drawMon(e, camx, camy, t); }; })(e) }); }
+      G.npcs.forEach(function (n) { if (vis(n.x * TS, n.y * TS)) items.push({ y: n.y, f: function () { drawNpc(n, camx, camy, t); } }); });
+      G.dungeons.forEach(function (d) { if (vis(d.x * TS, d.y * TS)) items.push({ y: d.y + 0.6, f: function () { drawDungeon(d, camx, camy, t); } }); });
+      (opts.decor ? opts.decor() : []).forEach(function (id, di) { var dx2 = (HOME.x + 1.2 + di * 2.6) * TS, dy2 = (HOME.y + HOME.rows * 4 - 0.1) * TS; if (vis(dx2, dy2)) items.push({ y: dy2 / TS, f: function () { drawDecor(id, dx2 - camx, dy2 - camy, t); } }); });
       items.push({ y: hero.y, f: function () { drawHero(camx, camy, t); } });
       items.sort(function (a, b) { return a.y - b.y; });
       items.forEach(function (it) { it.f(); });
@@ -466,7 +494,28 @@
       parts.forEach(function (p) { var a = (t - p.at) / 1000; cx.globalAlpha = 1 - (t - p.at) / p.life; cx.fillStyle = p.c; cx.fillRect(Math.floor((p.x + p.vx * a) * TS - camx), Math.floor((p.y * TS + (p.vy * a + 5 * a * a) * TS) - camy), 3, 3); cx.globalAlpha = 1; });
       floats = floats.filter(function (f) { return t - f.at < 1400; });
       floats.forEach(function (f) { var a = (t - f.at) / 1400; cx.globalAlpha = 1 - a * a; txt(f.t, f.x * TS - camx, f.y * TS - camy - a * 26, f.c, 10, "center"); cx.globalAlpha = 1; });
+      drawAtmos(t);
       drawHud(t);
+    }
+    var CYC = 480000;
+    function dayLight(t) { return 0.5 + 0.5 * Math.sin(((t % CYC) / CYC + 0.05) * 6.2832); }
+    function weatherNow(t) {
+      var b = zone().biome, w = Math.floor(t / 150000);
+      if (b === "snow") return "snow";
+      if (b === "desert") return hash(w, 1, 77) < 0.3 ? "dust" : "";
+      if (b === "forest" || b === "village" || b === "swamp") return hash(w, 2, 78) < 0.3 ? "rain" : "";
+      if (b === "castle" || b === "dungeon" || b === "ruins") return "ember";
+      return "";
+    }
+    function drawAtmos(t) {
+      var dl = dayLight(t), cw = canvas.width, ch = canvas.height, i, wx = weatherNow(t);
+      var na = Math.max(0, 0.5 * (0.38 - dl) / 0.38);
+      if (wx === "rain") na += 0.12;
+      if (na > 0.01) { cx.fillStyle = "rgba(8,12,48," + na.toFixed(3) + ")"; cx.fillRect(0, 0, cw, ch); }
+      if (wx === "rain") { cx.strokeStyle = "rgba(180,200,255,0.55)"; cx.lineWidth = 1; cx.beginPath(); for (i = 0; i < 70; i++) { var rx = (i * 53 + t * 0.12) % (cw + 30) - 10, ry = (i * 89 + t * 0.55) % ch; cx.moveTo(rx, ry); cx.lineTo(rx - 3, ry + 9); } cx.stroke(); }
+      else if (wx === "snow") { cx.fillStyle = "rgba(255,255,255,0.85)"; for (i = 0; i < 60; i++) { var sx2 = (i * 67 + Math.sin(t / 900 + i) * 12 + t * 0.02) % cw, sy2 = (i * 41 + t * 0.06) % ch; cx.fillRect(sx2, sy2, 2, 2); } }
+      else if (wx === "dust") { cx.fillStyle = "rgba(217,180,95,0.18)"; cx.fillRect(0, 0, cw, ch); cx.fillStyle = "rgba(240,215,150,0.5)"; for (i = 0; i < 40; i++) { var dx3 = (i * 97 + t * 0.35) % (cw + 40) - 20, dy3 = (i * 53 + Math.sin(t / 700 + i) * 8) % ch; cx.fillRect(dx3, Math.abs(dy3), 8, 1); } }
+      else if (wx === "ember") { cx.fillStyle = "rgba(251,146,60,0.8)"; for (i = 0; i < 30; i++) { var ex = (i * 71 + Math.sin(t / 800 + i) * 10) % cw, ey = ch - (i * 37 + t * 0.04) % ch; cx.fillRect(ex, ey, 2, 2); } }
     }
     function drawLot(l, x, y, t) {
       var info = opts.lotInfo(l.i) || {}, cxm = x + 64;
@@ -479,8 +528,29 @@
       var pi = im("bld/" + LOT_SPR[info.t] + ".png");
       if (ok(pi)) { var sc = Math.min(96 / pi.naturalWidth, 96 / pi.naturalHeight), w = pi.naturalWidth * sc, h = pi.naturalHeight * sc; cx.drawImage(pi, Math.floor(cxm - w / 2), Math.floor(y + 96 - h + 2), w, h); }
       txt("Lv " + info.lv, cxm, y + 106, "#fde68a", 8, "center");
+      if (info.w) { var wp2 = im("chars/farmer.png"); for (var wj = 0; wj < info.w; wj++) if (ok(wp2)) drawSheet(wp2, 3, Math.floor((t + wj * 150) / 110) % 6, 32, Math.floor(cxm - 52 + wj * 34 + Math.sin(t / 700 + wj) * 14), y + 98, 32, Math.sin(t / 700 + wj) < 0); }
       if (info.ready) { var ci = im("anim/coin_spin.png"); if (ok(ci)) fimg(ci, (Math.floor(t / 120) % 6) * TS, 0, TS, TS, Math.floor(cxm - 16), Math.floor(y - 6 + Math.sin(t / 250) * 3)); }
       else if (info.busy) { var sm = im("anim/smoke_puff.png"); if (ok(sm)) fimg(sm, (Math.floor(t / 150) % 6) * TS, 0, TS, TS, Math.floor(cxm + 6), Math.floor(y + 4)); }
+    }
+    function drawNpc(n, camx, camy, t) {
+      var x = n.x * TS - camx, y = n.y * TS - camy, pi = im("chars/" + n.cls + ".png"), near = Math.abs(n.x - hero.x) < 4 && Math.abs(n.y - hero.y) < 4;
+      cx.fillStyle = "rgba(0,0,0,0.3)"; cx.beginPath(); cx.ellipse(x, y + 1, 10, 4, 0, 0, 6.3); cx.fill();
+      if (ok(pi)) drawSheet(pi, hero.x < n.x - 0.3 ? 0 : 0, Math.floor((t + n.x * 91) / 200) % 4, 32, x - 16, y - 28, 32, hero.x < n.x - 1);
+      var mk = opts.npcMark(n.id);
+      if (mk) txt(mk, x, y - 34 + Math.sin(t / 220) * 2, mk === "!" ? "#fde68a" : "#93c5fd", 14, "center");
+      if (near) txt(n.name, x, y - 44, "#fff", 8, "center");
+    }
+    function drawDungeon(d, camx, camy, t) {
+      var x = d.x * TS + 16 - camx, y = d.y * TS + 28 - camy, sci = d.lv >= 70, pi = im("anim/" + (sci ? "portal_scifi" : "portal_magic") + ".png"), cd = dep("d" + d.id, DG_CD);
+      var gl = cx.createRadialGradient(x, y - 20, 4, x, y - 20, 44); gl.addColorStop(0, cd ? "rgba(100,100,120,0.3)" : "rgba(168,85,247,0.45)"); gl.addColorStop(1, "rgba(168,85,247,0)"); cx.fillStyle = gl; cx.fillRect(x - 48, y - 70, 96, 90);
+      if (ok(pi)) { cx.globalAlpha = cd ? 0.35 : 1; cx.drawImage(pi, (Math.floor(t / 120) % 8) * 64, 0, 64, 64, Math.floor(x - 32), Math.floor(y - 60), 64, 64); cx.globalAlpha = 1; }
+      if (Math.abs(d.x - hero.x) < 7 && Math.abs(d.y - hero.y) < 6) txt(d.name + " · Lv " + d.lv, x, y - 66, "#d8b4fe", 8, "center");
+    }
+    var DECOR_SPR = { well: ["props/well.png", 32, 32], lamp: ["props/lamp_post.png", 32, 64], statue: ["props/statue_ruin.png", 32, 64], fountain: ["props/fountain.png", 64, 64], cherry: ["props/tree_cherry.png", 64, 64], flag: ["anim/flag_blue.png", 32, 64] };
+    function drawDecor(id, x, y, t) {
+      var d = DECOR_SPR[id]; if (!d) return; var pi = im(d[0]); if (!ok(pi)) return;
+      if (id === "flag") cx.drawImage(pi, (Math.floor(t / 200) % 4) * 32, 0, 32, 64, Math.floor(x), Math.floor(y - 64), 32, 64);
+      else cx.drawImage(pi, Math.floor(x + 16 - d[1] / 2), Math.floor(y - d[2]));
     }
     function drawBoss(b, camx, camy, t) {
       var x = b.x * TS + 16 - camx, y = b.y * TS + 16 - camy, pi = im("monsters/" + b.def.sprite + ".png");
@@ -519,7 +589,7 @@
       cx.fillStyle = "#000"; cx.fillRect(mx - 2, my - 2, 100, 68); cx.drawImage(mapCv, sx, sy, 48, 32, mx, my, 96, 64);
       cx.fillStyle = "#fff"; cx.fillRect(mx + (hero.x - sx) * 2 - 2, my + (hero.y - sy) * 2 - 2, 4, 4);
       cx.fillStyle = "#fbbf24"; cx.fillRect(mx + (TX - sx) * 2 - 2, my + (TY - sy) * 2 - 2, 4, 4);
-      txt("M map · F eat", mx + 48, my + 76, "#e5e7eb", 8, "center");
+      var dl2 = dayLight(t); txt((dl2 > 0.62 ? "Day" : dl2 > 0.38 ? "Dusk" : "Night") + " · M map · F eat", mx + 48, my + 76, "#e5e7eb", 8, "center");
       // prompt + toasts
       if (nearest) txt("E / tap: " + labelFor(nearest), canvas.width / 2, canvas.height - 10, "#fde68a", 10, "center");
       toasts = toasts.filter(function (q) { return t - q.at < 3500; });
@@ -644,7 +714,7 @@
     }
     return {
       attach: attach, reload: loadSave, battleResult: battleResult, toast: toast, floatText: floatText, burst: function (k, n) { burst(k, hero.x, hero.y, n); },
-      zone: zone, canvas: canvas, mapOpen: function (v) { mapOpen = v; }, townTile: [TX, TY], atTown: function () { return zone().town; }, atHome: function () { return zone().home; },
+      zone: zone, canvas: canvas, mapOpen: function (v) { mapOpen = v; }, townTile: [TX, TY], atTown: function () { return zone().town; }, atMain: function () { return zone().main; }, npcs: function () { return G.npcs; }, dungeons: function () { return G.dungeons; }, atHome: function () { return zone().home; },
       tp: function (x, y) { hero.x = x; hero.y = y; hero.path = null; reveal(false); }, toTown: function () { hero.x = SPX; hero.y = SPY; hero.path = null; hero.goal = null; reveal(false); burst("magic", hero.x, hero.y, 18); }, goHome: function () { hero.x = HOME.x - 0.5; hero.y = TY + 0.5; reveal(false); }
     };
   }
