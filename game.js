@@ -1081,7 +1081,7 @@
     var sk = id !== "hero" && COMPANIONS[id].skill;
     if (!sk || mSp(id) < sk.cost) return;
     battle.busy = true;
-    s.pstate[id].sp -= sk.cost;
+    s.pstate[id].sp = mSp(id) - sk.cost;
     if (sk.kind === "strike") {
       hitEnemy(id, Math.floor(mAtk(id) * sk.mult), sk.el, "unleashes " + sk.name + " on", { k: "stun", p: 0.35, n: 1 });
     } else if (sk.kind === "heal") {
@@ -1273,7 +1273,7 @@
     }
     var opts = [{ label: "Fight", fn: attack }];
     if (id === "hero" && s.limit >= 100) opts.push({ label: "★ Maelstrom (LIMIT)", fn: useLimit });
-    if (id !== "hero") {
+    if (id && id !== "hero") {
       var sk = COMPANIONS[id].skill;
       opts.push({ label: sk.name + " (" + sk.cost + " SP)", fn: useSkill, disabled: mSp(id) < sk.cost });
     }
