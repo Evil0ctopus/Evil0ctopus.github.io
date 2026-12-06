@@ -543,6 +543,7 @@
     // ---------- input ----------
     function typing(e) { var n = e.target && e.target.tagName; return n === "INPUT" || n === "TEXTAREA" || n === "SELECT"; }
     function onKey(e, down) {
+      if (!canvas.isConnected) { if (e.key) delete keys[e.key.length === 1 ? e.key.toLowerCase() : e.key]; return; }
       if (!canvas.isConnected || typing(e)) return;
       var a = document.activeElement, k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (a && a !== document.body && a !== canvas && /^(BUTTON|A|SUMMARY)$/.test(a.tagName)) return;
@@ -595,11 +596,13 @@
     }
     function attach(parent) {
       parent.appendChild(canvas);
+      keys = {}; steer = null; down = null; hero.path = null; hero.goal = null;
       if (S !== opts.save()) loadSave();
       if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
     }
     function battleResult(res) {
       var p = pend; pend = null; if (!p) return;
+      keys = {}; steer = null; down = null; hero.path = null; hero.goal = null;
       var m = p.mon, bs = p.boss, ex = m ? m.x : bs.x + 0.5, ey = m ? m.y : bs.y + 0.5;
       if (res === "win") {
         if (m) m.dead = Date.now() + MON_RESPAWN; else S.world.dep["b" + bs.id] = Date.now();
