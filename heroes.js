@@ -71,6 +71,10 @@
     { n: "Goblin", lv: 3, hp: 40, atk: 7, def: 2, sprite: "goblin", drops: { hide: 1, ore: 0.5 } },
     { n: "Dire Wolf", lv: 5, hp: 62, atk: 11, def: 3, sprite: "wolf", drops: { hide: 2, meat: 1 } },
     { n: "Skeleton", lv: 8, hp: 90, atk: 15, def: 6, sprite: "skeleton", drops: { bone: 2, crystal: 0.5 } },
+    { n: "Orc Warrior", lv: 6, hp: 120, atk: 19, def: 7, sprite: "orc_warrior", drops: { hide: 2, ore: 1.5 } },
+    { n: "Skeleton Mage", lv: 10, hp: 110, atk: 28, def: 4, sprite: "skeleton_mage", drops: { bone: 2, crystal: 1.5 } },
+    { n: "Shadow Hound", lv: 11, hp: 150, atk: 25, def: 6, sprite: "shadow_hound", drops: { hide: 3, bone: 1 } },
+    { n: "Wraith", lv: 14, hp: 200, atk: 30, def: 8, sprite: "shadow_wraith", drops: { bone: 2, crystal: 2 } },
     { n: "Reef Drake", lv: 12, hp: 160, atk: 24, def: 9, sprite: "drake", drops: { bone: 3, crystal: 1, hide: 2 } }
   ];
 
@@ -103,7 +107,7 @@
   }
   // Animated sprites. Character sheets: 6 cols, rows idle 0 / attack 9 / hurt 12. Creature sheets: 5 cols, rows idle 0 / attack 2 / hurt 3.
   var ROWS = { char: { idle: [0, 4], attack: [9, 4], hurt: [12, 2] }, creature: { idle: [0, 4], attack: [2, 4], hurt: [3, 2] } };
-  var CREATURE_SPRITES = { slime: 1, wolf: 1, drake: 1 };
+  var CREATURE_SPRITES = { slime: 1, wolf: 1, drake: 1, shadow_hound: 1, shadow_wraith: 1 };
   var anims = [];
   var fx = {};
   function drawAnim(canvas, im, kind, size, who, fs) {
@@ -186,7 +190,7 @@
   }
 
   function newSave(cls) {
-    var s = { cls: cls, skills: {}, hp: 0, mp: 0, mats: { wheat: 2, herb: 1 }, bag: [], eq: {}, uid: 1, kills: 0, gold: 0 };
+    var s = { cls: cls, skills: {}, hp: 0, mp: 0, mats: { wheat: 2, herb: 1 }, bag: [], eq: {}, uid: 1, kills: 0, gold: 0, cap: 30 };
     SKILLS.forEach(function (k) { s.skills[k] = { lv: 1, xp: 0 }; });
     Object.keys(CLASSES[cls].start).forEach(function (slot) { s.eq[slot] = { t: CLASSES[cls].start[slot], r: 0, id: s.uid++ }; });
     var st = stats(s);
@@ -197,7 +201,7 @@
   function load() {
     try {
       var s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      if (s && CLASSES[s.cls] && s.skills && s.eq && s.bag && s.mats) { s.gold = s.gold || 0; return s; }
+      if (s && CLASSES[s.cls] && s.skills && s.eq && s.bag && s.mats) { s.gold = s.gold || 0; s.cap = s.cap || 30; return s; }
     } catch (e) { /* fall through */ }
     return null;
   }
@@ -211,7 +215,7 @@
   function gearStats(item) {
     var out = {};
     var g = GEAR[item.t];
-    Object.keys(g.s).forEach(function (k) { out[k] = Math.round(g.s[k] * RMULT[item.r]); });
+    Object.keys(g.s).forEach(function (k) { out[k] = Math.round(g.s[k] * RMULT[item.r] * (1 + 0.12 * (item.up || 0))); });
     return out;
   }
   function stats(s) {
@@ -299,7 +303,7 @@
     var lv = S.skills.crafting.lv;
     var roll = Math.random() * 100 + lv * 3;
     var r = roll > 125 ? 3 : roll > 100 ? 2 : roll > 70 ? 1 : 0;
-    S.bag.push({ t: rc.id, r: r, id: S.uid++ });
+    if (!addItem({ t: rc.id, r: r, id: S.uid++ })) return;
     say("Crafted " + RARITY[r] + " " + GEAR[rc.id].n + " (+" + gainXp("crafting", 10 + rc.lv * 4) + " crafting xp).");
   }
 
@@ -308,7 +312,9 @@
   var PETS = [
     { id: "slime", n: "Pet Slime", cost: 80, sprite: "slime", s: { hp: 10 } },
     { id: "wolf", n: "Wolf Pup", cost: 250, sprite: "wolf", s: { atk: 2, spd: 1 } },
-    { id: "drake", n: "Drake Hatchling", cost: 700, sprite: "drake", s: { atk: 3, mag: 3 } }
+    { id: "hound", n: "Shadow Pup", cost: 450, sprite: "shadow_hound", s: { atk: 3, def: 1 } },
+    { id: "drake", n: "Drake Hatchling", cost: 700, sprite: "drake", s: { atk: 3, mag: 3 } },
+    { id: "wraith", n: "Tame Wraith", cost: 1400, sprite: "shadow_wraith", s: { mag: 5, hp: 15 } }
   ];
   var QUEST_POOL = [
     { skill: "fighting", need: 3, text: "Win 3 fights", gold: 30 },
@@ -316,7 +322,11 @@
     { skill: "farming", need: 4, text: "Tend the fields 4 times", gold: 25 },
     { skill: "gathering", need: 4, text: "Gather 4 times", gold: 25 },
     { skill: "hunting", need: 3, text: "Go hunting 3 times", gold: 30 },
-    { skill: "crafting", need: 2, text: "Craft 2 items", gold: 40 }
+    { skill: "crafting", need: 2, text: "Craft 2 items", gold: 40 },
+    { skill: "fighting", need: 10, text: "Win 10 fights", gold: 130 },
+    { skill: "farming", need: 8, text: "Tend the fields 8 times", gold: 55 },
+    { skill: "gathering", need: 8, text: "Gather 8 times", gold: 55 },
+    { skill: "crafting", need: 4, text: "Craft 4 items", gold: 95 }
   ];
   function today() { return new Date().toISOString().slice(0, 10); }
   function ensureQuests() {
@@ -360,10 +370,10 @@
     { id: "forest", n: "Whispering Forest", lv: 1, foes: ["slime"], boss: "boss_slime_king" },
     { id: "village", n: "Goblin Camp", lv: 2, foes: ["goblin", "slime"], boss: null },
     { id: "snow", n: "Frostpeak", lv: 4, foes: ["wolf"], boss: "boss_frost_wyrm" },
-    { id: "dungeon", n: "Bone Crypt", lv: 6, foes: ["skeleton"], boss: "boss_lich_king" },
-    { id: "ruins", n: "Sunken Ruins", lv: 8, foes: ["goblin", "drake"], boss: "boss_stone_golem" },
-    { id: "swamp", n: "Shadow Marsh", lv: 12, foes: ["skeleton", "wolf"], boss: "boss_shadow_lord" },
-    { id: "castle", n: "Dragon Keep", lv: 15, foes: ["drake", "skeleton"], boss: "boss_elder_dragon" }
+    { id: "dungeon", n: "Bone Crypt", lv: 6, foes: ["skeleton", "skeleton_mage"], boss: "boss_lich_king" },
+    { id: "ruins", n: "Sunken Ruins", lv: 8, foes: ["goblin", "orc_warrior", "drake"], boss: "boss_stone_golem" },
+    { id: "swamp", n: "Shadow Marsh", lv: 12, foes: ["skeleton", "shadow_hound", "shadow_wraith"], boss: "boss_shadow_lord" },
+    { id: "castle", n: "Dragon Keep", lv: 15, foes: ["drake", "orc_warrior", "shadow_wraith"], boss: "boss_elder_dragon" }
   ];
   function here() {
     for (var i = 0; i < LOCATIONS.length; i++) if (LOCATIONS[i].id === S.loc) return LOCATIONS[i];
@@ -375,7 +385,8 @@
   function pickMonster() {
     var lv = charLevel(S);
     var names = here().foes;
-    var m = MONSTERS.filter(function (x) { return x.sprite === names[rnd(0, names.length - 1)]; })[0];
+    var pick = names[rnd(0, names.length - 1)];
+    var m = MONSTERS.filter(function (x) { return x.sprite === pick; })[0];
     var scale = 1 + 0.05 * S.skills.fighting.lv;
     return { def: m, hp: Math.floor(m.hp * scale), max: Math.floor(m.hp * scale), atk: Math.floor(m.atk * scale), arm: m.def, stun: false };
   }
@@ -449,15 +460,13 @@
     });
     if (f.boss) {
       var bk = Object.keys(GEAR), bt = bk[rnd(0, bk.length - 1)], br = Math.random() < 0.35 ? 3 : 2;
-      S.bag.push({ t: bt, r: br, id: S.uid++ });
-      out.push("Boss trophy: " + RARITY[br] + " " + GEAR[bt].n + "!");
+      if (addItem({ t: bt, r: br, id: S.uid++ }, out)) out.push("Boss trophy: " + RARITY[br] + " " + GEAR[bt].n + "!");
       S.bosses = S.bosses || {}; S.bosses[f.sprite] = (S.bosses[f.sprite] || 0) + 1;
     } else if (Math.random() < 0.12 + 0.03 * Math.max(0, LOCATIONS.indexOf(here()) - 1)) {
       var keys = Object.keys(GEAR);
       var t = keys[rnd(0, keys.length - 1)];
       var lb = 0.02 * Math.max(0, LOCATIONS.indexOf(here()) - 1), r = Math.random() < 0.1 + lb ? 3 : Math.random() < 0.3 + lb ? 2 : Math.random() < 0.5 ? 1 : 0;
-      S.bag.push({ t: t, r: r, id: S.uid++ });
-      out.push("Rare drop: " + RARITY[r] + " " + GEAR[t].n + "!");
+      if (addItem({ t: t, r: r, id: S.uid++ }, out)) out.push("Rare drop: " + RARITY[r] + " " + GEAR[t].n + "!");
     }
     S.kills++;
     out.forEach(say);
@@ -465,6 +474,12 @@
   }
 
   // ---------- gear ----------
+  function addItem(item, out) {
+    if (S.bag.length < S.cap) { S.bag.push(item); return true; }
+    var v = gearValue(item); S.gold += v;
+    (out || { push: say }).push("Backpack full! Auto-sold " + gearLabel(item) + " for " + v + " gold.");
+    return false;
+  }
   function equip(item) {
     var slot = GEAR[item.t].slot;
     var old = S.eq[slot];
@@ -475,6 +490,7 @@
   }
   function unequip(slot) {
     if (!S.eq[slot]) return;
+    if (S.bag.length >= S.cap) return say("Backpack is full.");
     S.bag.push(S.eq[slot]);
     delete S.eq[slot];
     clampVitals(); save(); render();
@@ -490,6 +506,20 @@
     S.bag = S.bag.filter(function (i) { return i.id !== item.id; });
     var v = gearValue(item); S.gold += v;
     say("Sold " + gearLabel(item) + " for " + v + " gold."); sfx("buy"); bagSel = null; save(); render();
+  }
+  var MAX_UP = 5, MAX_CAP = 60;
+  var GEAR_STORE = ["sword", "staff", "dagger", "bow", "mace", "shield", "hat", "hood", "helm", "robe", "leathervest", "mail", "boots", "greaves", "ring", "ringpow"];
+  function upgradeCost(item) { var n = (item.up || 0) + 1; return { gold: 40 * n * (1 + item.r), ore: 2 * n }; }
+  function upgradeItem(item) {
+    var c = upgradeCost(item);
+    if (!inTown() || (item.up || 0) >= MAX_UP || S.gold < c.gold || (S.mats.ore || 0) < c.ore) return;
+    S.gold -= c.gold; S.mats.ore -= c.ore; item.up = (item.up || 0) + 1;
+    say("The blacksmith upgrades your gear to " + gearLabel(item) + "."); sfx("buy"); clampVitals(); save(); render();
+  }
+  function upgradeBtn(item) {
+    var c = upgradeCost(item), maxed = (item.up || 0) >= MAX_UP;
+    return el("button", { type: "button", disabled: maxed || !inTown() || S.gold < c.gold || (S.mats.ore || 0) < c.ore, onclick: function () { upgradeItem(item); } },
+      [maxed ? "Max upgrade" : "Upgrade (" + c.gold + "g + " + c.ore + " ore)"]);
   }
   var bagSel = null, bagSort = "newest", bagFilter = "all";
   function compareText(item) {
@@ -536,13 +566,14 @@
         el("div", { class: "hr-cmds" }, [
           el("button", { type: "button", onclick: function () { equip(sel); } }, ["Equip"]),
           el("button", { type: "button", onclick: function () { sel.lock = !sel.lock; save(); render(); } }, [sel.lock ? "Unlock" : "Lock"]),
+          upgradeBtn(sel),
           el("button", { type: "button", disabled: sel.lock || !inTown(), title: inTown() ? "" : "Only in town", onclick: function () { sellItem(sel); } }, ["Sell (" + gearValue(sel) + "g)" + (inTown() ? "" : " – town only")])
         ])
       ]));
     }
     return wrap;
   }
-  function gearLabel(item) { return RARITY[item.r][0].toUpperCase() + RARITY[item.r].slice(1) + " " + GEAR[item.t].n; }
+  function gearLabel(item) { return RARITY[item.r][0].toUpperCase() + RARITY[item.r].slice(1) + " " + GEAR[item.t].n + (item.up ? " +" + item.up : ""); }
   function statText(o) { return Object.keys(o).map(function (k) { return "+" + o[k] + " " + k.toUpperCase(); }).join(" "); }
   function gearBtn(item, onclick, prefix) {
     return el("button", { type: "button", class: "hr-item r-" + RARITY[item.r], onclick: onclick, "aria-label": (prefix || "") + gearLabel(item) + " " + statText(gearStats(item)) },
@@ -587,7 +618,7 @@
       el("h2", { text: cl.name + " · Level " + lv }),
       el("div", { class: "hr-portrait" }, [cv, el("div", { style: "flex:1" }, [bar("hp", S.hp, st.hp, "HP"), bar("mp", S.mp, st.mp, "MP"), el("p", { class: "muted", text: cl.ability.name + " (" + cl.ability.cost + " MP): " + cl.ability.desc })])]),
       dl,
-      el("p", { class: "muted", text: "Gold: " + S.gold + (S.pet ? " · Companion: " + S.pet : "") }),
+      el("p", { class: "muted", text: "Gold: " + S.gold + (S.pet ? " · Companion: " + PETS.filter(function (p) { return p.id === S.pet; }).map(function (p) { return p.n; }).join("") : "") }),
       el("h3", { text: "Skills", style: "margin-top:.75rem" })
     ]);
     SKILLS.forEach(function (k) {
@@ -606,7 +637,7 @@
 
     var right = el("div", { class: "hr-box" }, [
       el("h2", { text: "Equipment" }), slots,
-      el("h3", { text: "Backpack (" + S.bag.length + ") – click an item for options", style: "margin-top:.75rem" }), bagView(),
+      el("h3", { text: "Backpack (" + S.bag.length + "/" + S.cap + ") – click an item for options", style: "margin-top:.75rem" }), bagView(),
       el("h3", { text: "Materials", style: "margin-top:.75rem" }), mats
     ]);
     return el("div", { class: "hr-sheet" }, [left, right]);
@@ -660,6 +691,22 @@
       g.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: MATS[k] + " x" + n }), el("p", { class: "muted", text: "Sells for " + PRICES[k] + "g each." }),
         el("button", { type: "button", disabled: !n, onclick: function () { S.gold += n * PRICES[k]; S.mats[k] = 0; say("Sold " + n + " " + MATS[k] + " for " + n * PRICES[k] + " gold."); sfx("buy"); save(); render(); } }, ["Sell all"])]));
     });
+    g.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: "Inn" }), el("p", { class: "muted", text: "A warm bed. Fully restores HP and MP." }),
+      el("button", { type: "button", disabled: S.gold < 20, onclick: function () { S.gold -= 20; var st = stats(S); S.hp = st.hp; S.mp = st.mp; say("You rest at the inn."); sfx("buy"); save(); render(); } }, ["Rest (20g)"])]));
+    var capCost = 100 * (S.cap - 25) / 5;
+    g.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: "Bigger backpack" }), el("p", { class: "muted", text: "Capacity " + S.cap + "/" + MAX_CAP + ". +5 slots." }),
+      el("button", { type: "button", disabled: S.cap >= MAX_CAP || S.gold < capCost, onclick: function () { S.gold -= capCost; S.cap += 5; say("Your backpack holds " + S.cap + " items now."); sfx("buy"); save(); render(); } }, [S.cap >= MAX_CAP ? "Max size" : "Upgrade (" + capCost + "g)"])]));
+    g.appendChild(el("div", { class: "hr-box hr-wide" }, [el("h3", { text: "Blacksmith – upgrade equipped gear" }), el("p", { class: "muted", text: "Each level adds +12% to an item's stats (max +" + MAX_UP + ")." })].concat(SLOTS.filter(function (s) { return S.eq[s]; }).map(function (s) {
+      return el("div", { class: "hr-cmds" }, [el("span", { text: gearLabel(S.eq[s]) + " " }), upgradeBtn(S.eq[s])]);
+    }))));
+    var stock = Object.keys(GEAR).filter(function (k) { return GEAR_STORE.indexOf(k) >= 0; });
+    var store = el("div", { class: "hr-box hr-wide" }, [el("h3", { text: "Gear store (common quality)" }), el("p", { class: "muted", text: "Better gear comes from crafting, monster drops and bosses." })]);
+    stock.forEach(function (k) {
+      var price = gearValue({ t: k, r: 0 }) * 5;
+      store.appendChild(el("div", { class: "hr-cmds" }, [el("span", { text: GEAR[k].n + " (" + statText(GEAR[k].s) + ") " }),
+        el("button", { type: "button", disabled: S.gold < price || S.bag.length >= S.cap, onclick: function () { S.gold -= price; S.bag.push({ t: k, r: 0, id: S.uid++ }); say("Bought " + GEAR[k].n + "."); sfx("buy"); save(); render(); } }, ["Buy (" + price + "g)"])]));
+    });
+    g.appendChild(store);
     PETS.forEach(function (p) {
       var cv = el("canvas", { "aria-hidden": "true" });
       drawAnim(cv, img(PACK + "monsters/" + p.sprite + ".png"), "creature", 64);
@@ -735,12 +782,14 @@
       try {
         var s = JSON.parse(atob(code.trim()));
         if (!(s && CLASSES[s.cls] && s.skills && s.eq && s.bag && s.mats)) throw new Error("bad");
-        s.gold = s.gold || 0; S = s; battle = null; save(); say("Save imported."); render();
+        s.gold = s.gold || 0; s.cap = s.cap || 30; S = s; battle = null; save(); say("Save imported."); render();
       } catch (e) { alert("That save code is not valid."); }
     } }, ["Import"]));
     top.appendChild(tools);
     top.appendChild(el("button", { type: "button", onclick: function () { if (confirm("Delete this hero and start over?")) { localStorage.removeItem(SAVE_KEY); S = null; logLines = []; render(); } } }, ["New hero"]));
     app.appendChild(top);
+    if (!S.tutDone) app.appendChild(el("div", { class: "hr-box" }, [el("h3", { text: "Welcome, hero!" }), el("p", { class: "muted", text: "Farm, gather and hunt to level your skills. Fight monsters on the Activities tab for gold and loot, then return to Rivermoor Town (World Map) to sell, buy, rest and upgrade gear. Click backpack items on the Character tab to equip or compare them. Bosses unlock at higher levels." }),
+      el("button", { type: "button", onclick: function () { S.tutDone = 1; save(); render(); } }, ["Got it"])]));
     app.appendChild(tab === "sheet" ? viewSheet() : tab === "craft" ? viewCraft() : tab === "map" ? viewMap() : tab === "quests" ? viewQuests() : tab === "shop" ? viewShop() : viewActions());
     var log = el("div", { class: "hr-box hr-log", role: "log", "aria-live": "polite" }, logLines.slice(-12).reverse().map(function (l) { return el("p", { text: l }); }));
     app.appendChild(log);

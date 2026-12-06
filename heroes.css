@@ -79,3 +79,5 @@
 .hr-bagbar select { font: inherit; padding: .3rem; background: #1b2660; color: #fff; border: 2px solid var(--pxl, #fde68a); border-radius: 4px; }
 .hr-item[aria-pressed="true"] { outline: 3px solid var(--gold, #fde68a); }
 .hr-detail { margin-top: .5rem; }
+.hr-wide { grid-column: 1 / -1; }
+.hr-wide .hr-cmds { align-items: center; margin-top: 0.35rem; }
