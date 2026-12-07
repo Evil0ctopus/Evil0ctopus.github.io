@@ -94,7 +94,15 @@
     ["amethyst_wyrm", "u_amethyst_staff", "Amethyst Staff", "weapon", { mag: 21, mp: 24 }],
     ["amethyst_wyrm", "u_amethyst_ring", "Amethyst Signet", "ring", { mag: 9, atk: 4, hp: 26 }],
     ["shadow_dragon", "u_umbral_blade", "Umbral Fang", "weapon", { atk: 25, spd: 6 }],
-    ["shadow_dragon", "u_umbral_mail", "Umbral Mail", "chest", { def: 16, spd: 4, hp: 40 }]
+    ["shadow_dragon", "u_umbral_mail", "Umbral Mail", "chest", { def: 16, spd: 4, hp: 40 }],
+    ["verdant_drake", "u_verdant_bow", "Verdant Longbow", "weapon", { atk: 7, spd: 3 }],
+    ["verdant_drake", "u_verdant_boots", "Verdant Treads", "legs", { def: 3, spd: 3, hp: 8 }],
+    ["glacial_dragon", "u_glacial_blade", "Glacial Edge", "weapon", { atk: 18, mag: 4 }],
+    ["glacial_dragon", "u_glacial_helm", "Glacial Crown", "head", { def: 9, mag: 4, hp: 22 }],
+    ["crimson_dragon", "u_crimson_axe", "Crimson Cleaver", "weapon", { atk: 22, spd: 3 }],
+    ["crimson_dragon", "u_crimson_mail", "Crimson Scalemail", "chest", { def: 14, atk: 4, hp: 34 }],
+    ["tempest_dragon", "u_tempest_staff", "Tempest Staff", "weapon", { mag: 25, mp: 28 }],
+    ["tempest_dragon", "u_tempest_ring", "Tempest Band", "ring", { mag: 10, spd: 5, hp: 30 }]
   ];
   var BOSS_DROPS = {};
   UNIQ.forEach(function (u) { GEAR[u[1]] = { n: u[2], slot: u[3], s: u[4], u: 1 }; (BOSS_DROPS[u[0]] = BOSS_DROPS[u[0]] || []).push(u[1]); });
@@ -274,6 +282,7 @@
     });
     setsWorn(s).forEach(function (b) { Object.keys(out).forEach(function (k) { if (k !== "hp" && k !== "mp") out[k] = Math.round(out[k] * 1.08); else out[k] = Math.round(out[k] * 1.05); }); });
     if (s === S) { var ps = petStats(); Object.keys(ps).forEach(function (k) { out[k] = (out[k] || 0) + ps[k]; }); }
+    if (s.rb) Object.keys(out).forEach(function (k) { out[k] = Math.round(out[k] * (1 + 0.1 * s.rb)); });
     TALENTS.forEach(function (t) { var r = talRank(t.id, s); if (r) t.k.forEach(function (k) { out[k] = Math.round((out[k] || 0) * (1 + t.m * r)); }); });
     return out;
   }
@@ -292,7 +301,7 @@
   function gainXp(skill, amount) {
     trackQuest(skill);
     var sk = S.skills[skill];
-    var mult = (CLASSES[S.cls].bonus[skill] || 1) * (1 + 0.03 * bLv("hall") + 0.01 * decorList().length);
+    var mult = (CLASSES[S.cls].bonus[skill] || 1) * (1 + 0.03 * bLv("hall") + 0.01 * decorList().length + 0.15 * (S.rb || 0));
     amount = Math.max(1, Math.round(amount * mult));
     if (sk.lv >= SKILL_CAP) return amount;
     sk.xp += amount;
@@ -818,6 +827,17 @@
     var parts = Object.keys(keys).map(function (k) { var d = (a[k] || 0) - (b[k] || 0); return d ? (d > 0 ? "+" : "") + d + " " + k.toUpperCase() : null; }).filter(Boolean);
     return cur ? "vs equipped: " + (parts.join(", ") || "no change") : "Slot is empty.";
   }
+  function compareTable(item) {
+    var cur = S.eq[GEAR[item.t].slot], a = gearStats(item), b = cur ? gearStats(cur) : {}, keys = {};
+    Object.keys(a).concat(Object.keys(b)).forEach(function (k) { keys[k] = 1; });
+    var tb = el("table", { class: "hr-cmp" }, [el("tr", {}, [el("th", { text: "Stat" }), el("th", { text: cur ? "Equipped" : "Slot empty" }), el("th", { text: "This item" }), el("th", { text: "Change" })])]);
+    Object.keys(keys).forEach(function (k) {
+      var d = (a[k] || 0) - (b[k] || 0);
+      tb.appendChild(el("tr", {}, [el("td", { text: k.toUpperCase() }), el("td", { text: String(b[k] || 0) }), el("td", { text: String(a[k] || 0) }), el("td", { class: d > 0 ? "up" : d < 0 ? "down" : "", text: (d > 0 ? "▲ +" : d < 0 ? "▼ " : "") + d })]));
+    });
+    var pw = Math.round(gearPower(item) - (cur ? gearPower(cur) : 0));
+    return el("div", {}, [tb, el("p", { class: pw > 0 ? "up" : pw < 0 ? "down" : "muted", text: "Overall power " + (pw > 0 ? "+" : "") + pw })]);
+  }
   function bagView() {
     var wrap = el("div", {});
     var bar2 = el("div", { class: "hr-bagbar" });
@@ -852,7 +872,7 @@
       wrap.appendChild(el("div", { class: "hr-box hr-detail" }, [
         el("h3", { text: gearLabel(sel) }),
         el("p", { class: "muted", text: GEAR[sel.t].slot + " · " + statText(gearStats(sel)) }),
-        el("p", { class: "muted", text: compareText(sel) }),
+        compareTable(sel),
         el("div", { class: "hr-cmds" }, [
           el("button", { type: "button", onclick: function () { equip(sel); } }, ["Equip"]),
           el("button", { type: "button", onclick: function () { sel.lock = !sel.lock; save(); render(); } }, [sel.lock ? "Unlock" : "Lock"]),
@@ -896,6 +916,57 @@
     return wrap;
   }
 
+  var ACH = [
+    { id: "k10", n: "Skirmisher", d: "Defeat 10 monsters", g: 100, p: function () { return [S.kills, 10]; } },
+    { id: "k100", n: "Monster Hunter", d: "Defeat 100 monsters", g: 400, p: function () { return [S.kills, 100]; } },
+    { id: "k1000", n: "Slayer", d: "Defeat 1000 monsters", g: 3000, p: function () { return [S.kills, 1000]; } },
+    { id: "b1", n: "Giant Killer", d: "Defeat a boss", g: 300, p: function () { return [Object.keys(S.bosses || {}).length, 1]; } },
+    { id: "b6", n: "Boss Breaker", d: "Defeat 6 different bosses", g: 1500, p: function () { return [Object.keys(S.bosses || {}).length, 6]; } },
+    { id: "b18", n: "Reef Champion", d: "Defeat every boss", g: 10000, p: function () { return [Object.keys(S.bosses || {}).length, HeroesWorld.BOSSES.length]; } },
+    { id: "d10", n: "Naturalist", d: "Log 10 species in the bestiary", g: 300, p: function () { return [Object.keys(S.dex || {}).length, 10]; } },
+    { id: "l25", n: "Seasoned", d: "Reach level 25", g: 500, p: function () { return [charLevel(S), 25]; } },
+    { id: "l50", n: "Veteran", d: "Reach level 50", g: 2000, p: function () { return [charLevel(S), 50]; } },
+    { id: "l100", n: "Legend", d: "Reach level 100", g: 10000, p: function () { return [charLevel(S), 100]; } },
+    { id: "rb1", n: "Reborn", d: "Rebirth once", g: 2500, p: function () { return [S.rb || 0, 1]; } },
+    { id: "en3", n: "Arcane Smith", d: "Own a fully enchanted (✦3) item", g: 800, p: function () { var all = S.bag.concat(SLOTS.map(function (x) { return S.eq[x]; }).filter(Boolean)); return [all.some(function (i) { return (i.en || 0) >= 3; }) ? 1 : 0, 1]; } },
+    { id: "base5", n: "Landlord", d: "Build 5 homestead buildings", g: 600, p: function () { return [(S.base && S.base.lots ? S.base.lots.length : 0), 5]; } },
+    { id: "gold", n: "Dragon's Hoard", d: "Hold 50,000 gold", g: 1000, p: function () { return [S.gold, 50000]; } }
+  ];
+  function achBox() {
+    var bx = el("div", { class: "hr-box hr-wide" }, [el("h3", { text: "Achievements" })]);
+    S.ach = S.ach || {};
+    ACH.forEach(function (a) {
+      var p = a.p(), done = p[0] >= p[1], got = S.ach[a.id];
+      bx.appendChild(el("div", { class: "hr-cmds", style: "align-items:center;margin:.2rem 0" }, [
+        el("span", { style: "flex:1", text: (got ? "✔ " : "") + a.n + " — " + a.d + " (" + Math.min(p[0], p[1]) + "/" + p[1] + ")" }),
+        got ? null : el("button", { type: "button", disabled: !done, onclick: function () { S.ach[a.id] = 1; S.gold += a.g; say("Quest complete: " + a.n + " (+" + a.g + " gold)."); sfx("win"); save(); render(); } }, [done ? "Claim " + a.g + "g" : a.g + "g"])
+      ]));
+    });
+    return bx;
+  }
+  function rebirth() {
+    if (charLevel(S) < 50 || !confirm("Rebirth resets your skills and talents to level 1, but you keep gear, gold, base and boss kills, and gain +10% stats and +15% skill XP permanently. Continue?")) return;
+    S.rb = (S.rb || 0) + 1; S.tal = {};
+    SKILLS.forEach(function (k) { S.skills[k] = { lv: 1, xp: 0 }; });
+    var st = stats(S); S.hp = st.hp; S.mp = st.mp;
+    say("★ You are reborn! Rebirth " + S.rb + ": +" + 10 * S.rb + "% stats, +" + 15 * S.rb + "% skill XP."); sfx("win"); save(); render();
+  }
+  function cardCanvas() {
+    var c = el("canvas", { width: 360, height: 200 }), x = c.getContext("2d"), st = stats(S), cl = CLASSES[S.cls];
+    x.fillStyle = "#0e1a26"; x.fillRect(0, 0, 360, 200); x.strokeStyle = "#e0b040"; x.lineWidth = 4; x.strokeRect(2, 2, 356, 196);
+    var h = document.createElement("canvas"); drawHero(h, S.cls, 128);
+    x.imageSmoothingEnabled = false; x.drawImage(h, 14, 20, 128, 128);
+    x.fillStyle = "#f4e4b0"; x.font = "bold 20px monospace"; x.fillText(cl.name + " Lv " + charLevel(S), 156, 40);
+    x.fillStyle = "#cfd8e0"; x.font = "14px monospace";
+    [["HP " + st.hp + "  MP " + st.mp], ["ATK " + st.atk + "  DEF " + st.def], ["MAG " + st.mag + "  SPD " + st.spd], ["Kills " + S.kills + "  Bosses " + Object.keys(S.bosses || {}).length], ["Rebirths " + (S.rb || 0) + "  Gold " + S.gold]].forEach(function (l, i) { x.fillText(l[0], 156, 70 + i * 22); });
+    x.fillStyle = "#e0b040"; x.font = "12px monospace"; x.fillText("Heroes of the Reef · evil0ctopus.github.io", 14, 184);
+    return c;
+  }
+  function shareCard() {
+    var c = cardCanvas(), a = el("a", { href: c.toDataURL("image/png"), download: "hero-card.png", text: "Download card" });
+    var box = el("div", { class: "hr-box" }, [el("h3", { text: "Hero card" }), c, el("p", {}, [a])]);
+    app.appendChild(box); box.scrollIntoView();
+  }
   function viewSheet() {
     var cl = CLASSES[S.cls], st = stats(S);
     var cv = el("canvas", { "aria-hidden": "true" });
@@ -910,7 +981,7 @@
       el("div", { class: "hr-portrait" }, [cv, el("div", { style: "flex:1" }, [bar("hp", S.hp, st.hp, "HP"), bar("mp", S.mp, st.mp, "MP"), el("p", { class: "muted", text: cl.ability.name + " (" + cl.ability.cost + " MP): " + cl.ability.desc })])]),
       dl,
       el("p", { class: "muted", text: "Gold: " + S.gold + (S.pet ? " · Companion: " + PETS.filter(function (p) { return p.id === S.pet; }).map(function (p) { return p.n; }).join("") : "") }),
-      el("div", { class: "hr-cmds" }, [el("button", { type: "button", onclick: function () { eat(); save(); render(); } }, ["Eat (meat +20% HP, wheat +8%)"]), el("button", { type: "button", onclick: function () { tab = "world"; render(); } }, ["Back to the world"])]),
+      el("div", { class: "hr-cmds" }, [el("button", { type: "button", onclick: function () { eat(); save(); render(); } }, ["Eat (meat +20% HP, wheat +8%)"]), el("button", { type: "button", onclick: function () { tab = "world"; render(); } }, ["Back to the world"]), el("button", { type: "button", onclick: shareCard }, ["Hero card"]), el("button", { type: "button", disabled: charLevel(S) < 50, title: "Needs level 50", onclick: rebirth }, ["Rebirth" + (S.rb ? " (" + S.rb + ")" : "") + (charLevel(S) < 50 ? " – Lv 50" : "")])]),
       el("h3", { text: "Skills", style: "margin-top:.75rem" })
     ]);
     SKILLS.forEach(function (k) {
@@ -1047,6 +1118,7 @@
     if (!keys.length) bx.appendChild(el("p", { class: "muted", text: "Defeat monsters to fill the bestiary." }));
     keys.sort(function (a, b) { return dex[b].k - dex[a].k; }).forEach(function (k) { bx.appendChild(el("p", { style: "margin:.1rem 0", text: dex[k].n + " — " + dex[k].k + " defeated (best Lv " + dex[k].lv + ")" })); });
     g.appendChild(bx);
+    g.appendChild(achBox());
     return g;
   }
 

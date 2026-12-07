@@ -23,7 +23,11 @@
     { id: "orc_warlord", name: "Orc Warlord", sprite: "orc_warlord", lv: 24, biome: "desert", dx: 40, dy: -3 },
     { id: "bone_dragon", name: "Bone Dragon", sprite: "dragon_bone", lv: 40, biome: "ruins", dx: -40, dy: -30 },
     { id: "amethyst_wyrm", name: "Amethyst Wyrm", sprite: "dragon_amethyst", lv: 72, biome: "castle", dx: 45, dy: 38 },
-    { id: "shadow_dragon", name: "Umbral Dragon", sprite: "dragon_shadow", lv: 88, biome: "research_lab", dx: -70, dy: 48 }
+    { id: "shadow_dragon", name: "Umbral Dragon", sprite: "dragon_shadow", lv: 88, biome: "research_lab", dx: -70, dy: 48 },
+    { id: "verdant_drake", name: "Verdant Drake", sprite: "dragon_green", lv: 16, biome: "forest", dx: 10, dy: 45 },
+    { id: "glacial_dragon", name: "Glacial Dragon", sprite: "dragon_frost", lv: 48, biome: "snow", dx: 30, dy: -40 },
+    { id: "crimson_dragon", name: "Crimson Dragon", sprite: "dragon_red", lv: 60, biome: "desert", dx: 60, dy: 10 },
+    { id: "tempest_dragon", name: "Tempest Dragon", sprite: "dragon_blue", lv: 82, biome: "ruins", dx: -62, dy: -10 }
   ];
   var MON = {
     village: [["slime", "Slime"], ["goblin_grunt", "Goblin Grunt"], ["goblin_archer", "Goblin Archer"]],
@@ -61,8 +65,8 @@
   ];
   var DECO = [["house_small_cottage", 80, 62], ["house_small_thatch", 80, 68], ["house_small_log", 112, 62], ["house_small_stone", 112, 68], ["shop_bakery", 81, 56], ["shop_potion", 111, 56]];
   var LOT_SPR = { farm: "farm_barn", lumber: "house_small_log", mine: "blacksmith_dwarven", lodge: "inn_lodge", workshop: "shop_general", store: "farm_granary", healer: "tower_druid", hall: "castle_royal", library: "tower_arcane", stable: "farm_stable", forge: "blacksmith_forge", kitchen: "shop_bakery" };
-  var POSTS = [["Greenreef Post", 2, 32], ["Sunscar Oasis", 42, -4], ["Frostpeak Lodge", -28, -38], ["Dustwind Fort", -52, 8], ["Skyhold Harbor", 66, 22], ["Neonhaven", -78, -2], ["Starport Alpha", 82, -12]];
-  var POST_NPC = [["Ranger Willa", "ranger"], ["Trader Qasim", "farmer"], ["Sage Ilvane", "wizard"], ["Scout Mirren", "assassin"], ["Captain Rook", "pirate"], ["Bonewright Edda", "necromancer"], ["Sister Alva", "cleric"]];
+  var POSTS = [["Greenreef Post", 2, 32], ["Sunscar Oasis", 42, -4], ["Frostpeak Lodge", -28, -38], ["Dustwind Fort", -52, 8], ["Skyhold Harbor", 66, 22], ["Neonhaven", -78, -2], ["Starport Alpha", 82, -12], ["Southwatch", -30, 40], ["Eastreach Camp", 30, -25], ["Westmarch Keep", -62, -30]];
+  var POST_NPC = [["Ranger Willa", "ranger"], ["Trader Qasim", "farmer"], ["Sage Ilvane", "wizard"], ["Scout Mirren", "assassin"], ["Captain Rook", "pirate"], ["Bonewright Edda", "necromancer"], ["Sister Alva", "cleric"], ["Warden Fenn", "knight"], ["Tinker Pim", "farmer"], ["Lady Orsolya", "wizard"]];
   var TOWN_NPC = [["maren", "Elder Maren", "cleric", 99, 62], ["tobias", "Guard Tobias", "knight", 93, 67], ["salt", "Old Salt", "pirate", 101, 67]];
   var DUNGEONS = [["Mossy Burrow", -22, 14, 3], ["Sunken Crypt", 22, -28, 4], ["Frostbite Cavern", -30, -52, 4], ["Scorched Vault", 44, 12, 5], ["Bone Catacombs", -45, 20, 5], ["Ashen Undercroft", 62, 0, 6], ["Neon Undercity", -70, -12, 6], ["The Void Rift", 80, 28, 7]];
   var DG_CD = 900000;
